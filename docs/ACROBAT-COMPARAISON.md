@@ -67,7 +67,7 @@ Légende : **Oui** = disponible · **Partiel** = avec des limites (voir la note)
 | Signature numérique (certificat) | Non | 1.x |
 | Caviarder (marques + appliquer) | Oui | Pages rasterisées ; purge des métadonnées/signets/pièces jointes |
 | Reconnaissance de texte (OCR) | Oui (1.2) | Français et anglais ; pas de redressement des pages de travers |
-| Compresser | Non | 1.x |
+| Compresser | Oui | 1.8 |
 | Comparer deux fichiers | Oui (1.7) | Texte mot à mot, page par page (pages en plus ou en moins signalées) ; pas de comparaison visuelle |
 | Modifier le texte | Non | 1.x (limité) |
 | Liens internes et signets cliquables | Oui | |
@@ -91,7 +91,7 @@ Sources : page de comparaison d'Adobe (Reader gratuit ; Standard 7,19 $/mois ; P
 | Comparer deux PDF | Pro | Oui (1.7) | Texte mot à mot, page par page, avec contexte ; pas de comparaison des images/mise en page |
 | Numérotation Bates | Pro | Oui (1.7) | Jeton {bates} : préfixe + numéro complété de zéros, de page en page, dans les en-têtes et pieds de page |
 | Action Wizard, traitement par lots | Pro | Non | Prochaine étape : appliquer une suite d'outils à plusieurs fichiers |
-| Compresser / optimiser | Standard, Pro | Non | Prochaine étape : recompression des images (JPEG) et flux |
+| Compresser / optimiser | Standard, Pro | Oui | Outils › Compresser le PDF : photos JPEG réencodées (3 niveaux), objets inutilisés retirés, object streams ; original gardé si rien n’est gagné |
 | PDF/A, accessibilité, vérification préalable | Pro | Non | Hors périmètre |
 | Objets multimédias, JavaScript, formulaires web | Pro | Non | Hors périmètre |
 | Écrire au stylet, gomme, règle, lasso, carnets | (non, Acrobat est limité) | Oui | Au-delà d'Acrobat : univers « GoodNotes » |

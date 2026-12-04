@@ -12,6 +12,29 @@ Mesures automatiques (test `tests/e2e/performance.spec.ts`, Chromium, build de p
 Les miniatures sont dessinées à la demande et libérées hors écran. Les chiffres sont mesurés sur des PDF synthétiques :
 à refaire avec de vrais scans (200–300 dpi) à l'étape 5.
 
+## Fluidité — mesures avant / après (04/12/2026)
+
+`tests/e2e/performance.spec.ts` (Chromium, sans interface). Les chiffres varient de ±50 % selon la charge de la machine :
+comparer surtout les ordres de grandeur.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Première page, PDF de 500 pages | 247–300 ms | 122–316 ms (inchangé, dans le bruit) |
+| Défilement : saut de 10 pages (×5, jusqu'à la page 50), moyenne | 56 ms | 79–108 ms (bruit, code de défilement inchangé) |
+| Pointermove d'encre (page de 2000 traits), moyenne | 0,04 ms | 0,03–0,04 ms |
+| Dessin du trait en cours, moyenne | 0,05 ms | 0,05 ms |
+| Redessin de l'encre de la page, moyenne | 1,50 ms | 0,80–0,90 ms (−45 %) |
+| Pivoter / supprimer / annuler (500 p.) | 968 / 847 / 231 ms | 951 / 829 / 212 ms |
+
+Changements :
+- fin d'un trait : le nouveau trait est ajouté par-dessus l'encre déjà dessinée (`Annotator.appendInk`) au lieu de redessiner
+  les 2000 traits de la page ; redessin complet seulement si la taille a changé ou si une gomme ou un lasso est en cours ;
+- `getBoundingClientRect` lu une fois par pointermove (avant : une fois par point regroupé et par point prédit) ;
+- miniatures : les 500 vignettes sont créées dans un `DocumentFragment`, ajouté au document en une seule fois ;
+- compteurs `annotator.perf` (`live`, `base`, `move` : nombre de passages et durée cumulée) pour les tests.
+
+Essayé puis retiré : attendre le premier rendu de la page avant de dessiner les miniatures. La première page ne s'affichait
+pas plus vite et le travail se reportait sur le défilement.
 
 ## Étape 5 (version 1.0) — mesures
 

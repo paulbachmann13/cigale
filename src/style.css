@@ -335,6 +335,16 @@ fieldset.scope { border: 1px solid var(--border); border-radius: 8px; margin: 10
 .pen-dock[data-edge='left'], .pen-dock[data-edge='right'] { flex-direction: column; padding: 10px 6px; }
 .pen-dock.dragging { opacity: .85; box-shadow: 0 10px 34px rgb(0 0 0 / .4); transition: none; }
 .dock-grip { cursor: grab; display: grid; place-items: center; width: 22px; height: 28px; color: var(--muted); border-radius: 8px; flex: none; }
+
+/* palette de commandes (⌘K / Ctrl+K) */
+.palette-backdrop { position: fixed; inset: 0; z-index: 2100; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; background: rgb(0 0 0 / 30%); }
+.palette { width: min(560px, calc(100vw - 24px)); max-height: 60vh; display: flex; flex-direction: column; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 36px rgb(0 0 0 / 28%); overflow: hidden; }
+.palette input { width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; font-size: 1.05em; outline: none; box-sizing: border-box; }
+.palette-list { margin: 0; padding: 6px 0; list-style: none; overflow: auto; }
+.palette-opt { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 8px 16px; cursor: pointer; }
+.palette-opt.active { background: var(--hover); }
+.palette-opt kbd { font: inherit; color: var(--muted); }
+.palette-empty { padding: 12px 16px; color: var(--muted); }
 .dock-grip:active { cursor: grabbing; }
 .dock-group { display: inline-flex; align-items: center; gap: 4px; }
 /* sur les côtés, les groupes se rangent sur deux colonnes : la barre reste courte même sur un petit écran */

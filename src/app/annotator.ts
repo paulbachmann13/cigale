@@ -92,6 +92,8 @@ export class Annotator {
   /** Image choisie, posée par un clic avec l'outil « Image ». */
   image: { bytes: Uint8Array; width: number; height: number } | null = null;
   style: Style = { color: [0.85, 0.15, 0.15], width: 2, fontSize: 14, stamp: 'approved', pen: 'pen' };
+  /** Compteurs de mesure (tests de performance) : nombre et durée cumulée des dessins du trait en cours (`live`), de toute l'encre d'une page (`base`) et du traitement des pointermove d'encre (`move`). */
+  readonly perf = { live: { n: 0, ms: 0 }, base: { n: 0, ms: 0 }, move: { n: 0, ms: 0 } };
   /** Une écriture au stylet a eu lieu : le doigt fait défiler la page au lieu d'écrire (la paume ne laisse plus de traits). */
   private penSeen = false;
   /** Doigts posés pour faire défiler (le pincement à deux doigts est géré par la visionneuse). */
@@ -724,8 +726,42 @@ export class Annotator {
     return g;
   }
 
+  /**
+   * Ajoute un trait qui vient d'être fini par-dessus l'encre déjà dessinée, sans tout redessiner (page de 2000 traits : un seul
+   * remplissage au lieu de 2000). Renvoie faux si un redessin complet reste nécessaire (taille changée, gomme ou lasso en cours…).
+   */
+  private appendInk(n: number, s: InkStroke): boolean {
+    const t0 = performance.now();
+    const pv = this.pageView(n);
+    const layer = this.layers.get(n);
+    const c = this.inkCanvases.get(n);
+    const page = n - 1;
+    if (!pv || !layer || !c || !pv.div.contains(c.normal) || this.work.has(page) || this.drag) return false;
+    if ([...this.erasing.values()].some((a) => a.page === page)) return false;
+    const dpr = window.devicePixelRatio || 1;
+    const cv = PENS[s.pen].blend === 'Multiply' ? c.multiply : c.normal;
+    for (const k of [c.normal, c.multiply]) if (k.width !== Math.round(layer.clientWidth * dpr) || k.height !== Math.round(layer.clientHeight * dpr)) return false;
+    const g = cv.getContext('2d')!;
+    const [a, b, cc, d, e, f] = pv.viewport.transform;
+    g.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * e, dpr * f);
+    g.globalAlpha = PENS[s.pen].opacity;
+    g.fillStyle = rgbToCss(s.color);
+    g.fill(this.pathOf(s));
+    g.globalAlpha = 1;
+    this.perf.base.n++;
+    this.perf.base.ms += performance.now() - t0;
+    return true;
+  }
+
   /** Dessine l'écriture déjà écrite d'une page (le trait en cours a son propre calque, bien plus léger à redessiner). */
   private paintInk(n: number) {
+    const t0 = performance.now();
+    this.paintInkNow(n);
+    this.perf.base.n++;
+    this.perf.base.ms += performance.now() - t0;
+  }
+
+  private paintInkNow(n: number) {
     const pv = this.pageView(n);
     const layer = this.layers.get(n);
     if (!pv || !layer) return;
@@ -774,6 +810,13 @@ export class Annotator {
 
   /** Dessine le trait en cours d'écriture (et seulement lui) : c'est ce qui donne la fluidité, même sur une page très chargée. */
   private paintLive(n: number) {
+    const t0 = performance.now();
+    this.paintLiveNow(n);
+    this.perf.live.n++;
+    this.perf.live.ms += performance.now() - t0;
+  }
+
+  private paintLiveNow(n: number) {
     const pv = this.pageView(n);
     const layer = this.layers.get(n);
     const c = this.inkCanvases.get(n);
@@ -815,8 +858,9 @@ export class Annotator {
     e.preventDefault();
     capture(layer, e.pointerId);
     const vp = this.pageView(n)!.viewport;
+    let rect: DOMRect | null = null; // lu une fois par pointermove (et non pour chaque point regroupé ou prédit)
     const toPdfXY = (clientX: number, clientY: number): Pt => {
-      const b = layer.getBoundingClientRect();
+      const b = rect ?? layer.getBoundingClientRect();
       return vp.convertToPdfPoint(clientX - b.left, clientY - b.top);
     };
     const toPdf = (ev: PointerEvent): Pt => toPdfXY(ev.clientX, ev.clientY);
@@ -880,13 +924,18 @@ export class Annotator {
         }
         return;
       }
+      const t0 = performance.now();
+      rect = layer.getBoundingClientRect();
       for (const c of coalesced(ev)) add(c);
       live.predicted = (ev.getPredictedEvents?.() ?? []).slice(0, 3).map(toPdf); // quelques points d'avance : le trait « colle » au stylet
+      rect = null;
       if (Math.hypot(ev.clientX - anchor[0], ev.clientY - anchor[1]) > 2.5) {
         anchor = [ev.clientX, ev.clientY];
         arm();
       }
       this.queuePaint(n);
+      this.perf.move.n++;
+      this.perf.move.ms += performance.now() - t0;
     };
     const finish = (ev: PointerEvent, cancelled: boolean) => {
       layer.removeEventListener('pointermove', move);
@@ -902,6 +951,7 @@ export class Annotator {
         const stroke: InkStroke = { id: newStrokeId(), page: n - 1, points: live.points, ...(usesPressure ? { pressures: live.pressures } : {}), color: [...this.style.color] as Rgb, width: this.style.width, pen: this.style.pen };
         const action = this.ink.model.change(n - 1, [...this.ink.model.strokes(n - 1), stroke]);
         if (action) this.host.inkAction(action, 'draw'); // une étape d'historique légère : ni écriture du PDF, ni rechargement
+        if (action && this.appendInk(n, stroke)) return this.paintLive(n); // seul le nouveau trait est ajouté : pas de redessin des autres
       }
       this.paintInk(n);
     };

@@ -22,6 +22,8 @@ import { type PickedFile, filesFromDrop, pickPdfs, readFromHandle } from './file
 import { buildHome, type DocToolId, openSettings, openVersions, openWhatsNew } from './home';
 import { type IconName, icon } from './icons';
 import { type MenuItem, showMenu } from './menu';
+import { openPalette } from './palette';
+import { openCompressDialog } from './compress';
 import { buildOutline } from './outline';
 import { printDocument } from './print';
 import { destroyWindow, isTauri, onCloseRequested, onFinderOpen, onQuitRequest, quitApp, takeStartupOpens, tauriHandleFromPath } from './tauri-files';
@@ -301,9 +303,17 @@ export class App {
   }
 
   private openFileMenu() {
+    const items = this.fileMenuItems();
+    this.fileButton.setAttribute('aria-expanded', 'true');
+    const menu = showMenu(items, this.fileButton, () => this.fileButton.setAttribute('aria-expanded', 'false'));
+    menu.id = 'file-menu-list';
+  }
+
+  /** Commandes du menu « Fichier » : une seule liste pour le menu et pour la palette de commandes. */
+  private fileMenuItems(): MenuItem[] {
     const s = this.active;
     const has = !!s && !this.workspace.hidden;
-    const items: MenuItem[] = [
+    return [
       { id: 'home', label: t.file.home, run: () => this.showHome() },
       { id: 'open', label: t.file.open, shortcut: `${mod}O`, run: () => void this.openDialog(), separatorBefore: true },
       { id: 'new-notebook', label: `${t.home.notebook}…`, run: () => this.openNewNotebook(), separatorBefore: true },
@@ -319,9 +329,13 @@ export class App {
       { id: 'settings', label: t.home.settings, run: () => openSettings(this) },
       { id: 'whats-new', label: t.home.whatsNew, run: () => openWhatsNew(this) },
     ];
-    this.fileButton.setAttribute('aria-expanded', 'true');
-    const menu = showMenu(items, this.fileButton, () => this.fileButton.setAttribute('aria-expanded', 'false'));
-    menu.id = 'file-menu-list';
+  }
+
+  /** Toutes les commandes des menus (Fichier, puis Outils si un document est ouvert), pour la palette ⌘K / Ctrl+K. */
+  private openCommandPalette() {
+    const s = this.active;
+    const tools = s && !this.workspace.hidden ? this.toolsMenuItems(s) : [];
+    openPalette([...this.fileMenuItems(), ...tools].filter((it) => !it.disabled));
   }
 
   /** Les outils qui agissent sur un document, une seule définition pour le menu « Outils » et pour l'accueil. */
@@ -344,6 +358,7 @@ export class App {
         this.setAnnotTool('clip');
         toast(t.docTools.regionStart);
       },
+      compress: () => openCompressDialog(s, this.editing, busy, idle),
     };
   }
 
@@ -386,9 +401,13 @@ export class App {
     const s = this.active;
     if (!s) return;
     const anchor = this.workspace.querySelector<HTMLElement>('#btn-tools')!;
+    showMenu(this.toolsMenuItems(s), anchor);
+  }
+
+  /** Commandes du menu « Outils » : une seule liste pour le menu et pour la palette de commandes. */
+  private toolsMenuItems(s: Session): MenuItem[] {
     const run = this.toolRunners(s);
-    showMenu(
-      [
+    return [
         { id: 'tool-watermark', label: t.docTools.watermark, run: run.watermark },
         { id: 'tool-headerfooter', label: t.docTools.headerFooter, run: run.headerfooter },
         { id: 'tool-crop', label: t.docTools.crop, run: run.crop },
@@ -400,9 +419,8 @@ export class App {
         { id: 'tool-export-text', label: t.docTools.exportText, run: run.exporttext },
         { id: 'tool-compare', label: t.docTools.compare, run: run.compare, separatorBefore: true },
         { id: 'tool-region', label: t.docTools.region, run: run.region },
-      ],
-      anchor,
-    );
+        { id: 'tool-compress', label: t.docTools.compress, run: run.compress, separatorBefore: true },
+      ];
   }
 
   private async confirmUnprotect(s: Session) {
@@ -578,6 +596,9 @@ export class App {
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.active && !typing && !this.workspace.hidden && (target.closest('.thumbs') || this.active.organizing)) {
       e.preventDefault();
       void this.editing.remove(this.active);
+    } else if (mod && key === 'k' && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      this.openCommandPalette();
     } else if (mod && key === 'f' && view && !this.workspace.hidden) {
       e.preventDefault();
       this.openFind();
