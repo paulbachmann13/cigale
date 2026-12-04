@@ -2,6 +2,20 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [1.9.0] — 2026-12-05
+
+### Ajouté
+- **Compresser un PDF** (Outils, ou tuile de l'accueil) : trois niveaux (forte, équilibrée, légère) pour alléger un fichier trop lourd avant de l'envoyer. Seules les photos trop lourdes sont réenregistrées ; le texte, les liens et les formulaires ne changent pas. Cigale affiche le gain (par exemple « 12,3 Mo → 4,1 Mo ») et ne touche à rien si le fichier est déjà compact. Annulable.
+- **Palette de commandes** (⌘K, ou Ctrl+K) : tapez quelques lettres (« enregistrer », « filigrane »…) pour trouver et lancer n'importe quelle commande des menus Fichier et Outils, sans chercher dans les menus.
+
+### Modifié
+- **Écriture au stylet plus fluide** : à la fin d'un trait, seul le nouveau trait est dessiné, au lieu de redessiner toute la page. Sur une page chargée, c'est deux fois plus rapide.
+- L'application Mac demande moins d'autorisations au système (celles qui ne servaient pas sont retirées).
+
+### Corrigé
+- Ouvrir un ancien fichier en écrivant tout de suite pouvait afficher l'écriture en double : c'est corrigé, et aucun trait n'est perdu.
+- Un trait tracé pendant l'enregistrement de l'écriture dans le PDF ne passe plus pour enregistré s'il ne l'est pas.
+
 ## [1.8.0] — 2026-11-22
 
 ### Ajouté

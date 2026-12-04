@@ -55,6 +55,14 @@
 - **Écriture sans rechargement** : voir docs/PLAN.md (« Refonte de l'encre »). Tenue en charge mesurée : 3 000 traits sur une page → redessin ~30 ms, écriture dans le PDF 0,3 s (8,9 Mo : ~3 Ko par trait, à alléger plus tard).
 - **Annotations conservées à la fusion / découpe / extraction** (`pruneUnreachable` rattache le `/P` des annotations copiées à leur nouvelle page) : avant, elles disparaissaient en silence.
 
+### Compression et palette de commandes (1.9)
+- **Compresser le PDF** (Outils, ou tuile de l'accueil) : trois niveaux (forte 100 dpi, équilibrée 150 dpi, légère 220 dpi).
+  Seules les photos JPEG simples (RVB ou gris, 8 bits, sans masque ni transparence, plus de 50 Ko) sont réencodées, et
+  seulement si le résultat est plus léger. Les objets inutilisés sont retirés, et le fichier est réenregistré en object
+  streams. Message « 12,3 Mo → 4,1 Mo ». Si rien n'est gagné, le document reste tel quel et Cigale le dit. Une étape d'annulation.
+- **Palette de commandes** (⌘K / Ctrl+K) : recherche dans toutes les commandes des menus Fichier et Outils (sans accents
+  ni majuscules), flèches, Entrée, Échap.
+
 ### Application Windows (.exe, 1.4)
 - Même code que sur Mac (Tauri 2, WebView2). Installateur `Cigale_X.Y.Z_x64-setup.exe`, installation pour l'utilisateur courant (pas de droits d'administrateur, donc mises à jour sans question de Windows). Mêmes fonctions de fichiers que sur Mac (écriture atomique, `.bak`, récents, « Ouvrir avec », fermeture avec modifications).
 - Double-clic sur un PDF alors que Cigale tourne déjà : le fichier s'ouvre dans un onglet de la fenêtre existante (instance unique).
@@ -103,6 +111,7 @@ Aucune requête réseau avec des données ; CSP stricte ; aucune télémétrie ;
 ## Limites connues
 
 | Limite | Détail | Prévu |
+| Compression : images non JPEG | Les images flate (PNG), avec masque ou en CMJN ne sont pas recompressées (« ne jamais abîmer ») ; la résolution est plafonnée par taille en pixels (pas encore d'après la taille affichée sur la page) | 1.9 |
 |---|---|---|
 | Surlignage de scans | Surligner / souligner / barrer exigent du texte sélectionnable : sur un scan, lancer d'abord Outils → Reconnaître le texte | — |
 | OCR | Français et anglais seulement ; pages scannées à l'envers ou de travers non redressées ; écriture manuscrite mal reconnue ; caractères hors Latin-1 écrits « ? » dans la couche de texte ; environ 3 à 10 s par page selon l'ordinateur ; un texte reconnu ne se « dé-reconnaît » qu'avec Annuler | 1.x |

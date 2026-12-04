@@ -8,36 +8,32 @@
     "core:event:allow-listen",
     "updater:default",
     "core:window:allow-destroy",
-    "core:window:allow-close",
     "core:webview:allow-print",
     "dialog:allow-open",
     "dialog:allow-save",
-    "dialog:allow-message",
-    "dialog:allow-ask",
-    "dialog:allow-confirm",
     {
       "identifier": "fs:allow-read-file",
-      "allow": [{ "path": "/**" }, { "path": "$HOME/**" }, { "path": "$DESKTOP/**" }, { "path": "$DOCUMENT/**" }, { "path": "$DOWNLOAD/**" }]
+      "allow": [{ "path": "/**" }]
     },
     {
       "identifier": "fs:allow-write-file",
-      "allow": [{ "path": "/**" }, { "path": "$HOME/**" }, { "path": "$DESKTOP/**" }, { "path": "$DOCUMENT/**" }, { "path": "$DOWNLOAD/**" }]
+      "allow": [{ "path": "/**" }]
     },
     {
       "identifier": "fs:allow-exists",
-      "allow": [{ "path": "/**" }, { "path": "$HOME/**" }, { "path": "$DESKTOP/**" }, { "path": "$DOCUMENT/**" }, { "path": "$DOWNLOAD/**" }]
+      "allow": [{ "path": "/**" }]
     },
     {
       "identifier": "fs:allow-copy-file",
-      "allow": [{ "path": "/**" }, { "path": "$HOME/**" }, { "path": "$DESKTOP/**" }, { "path": "$DOCUMENT/**" }, { "path": "$DOWNLOAD/**" }]
+      "allow": [{ "path": "/**" }]
     },
     {
       "identifier": "fs:allow-rename",
-      "allow": [{ "path": "/**" }, { "path": "$HOME/**" }, { "path": "$DESKTOP/**" }, { "path": "$DOCUMENT/**" }, { "path": "$DOWNLOAD/**" }]
+      "allow": [{ "path": "/**" }]
     },
     {
       "identifier": "fs:allow-remove",
-      "allow": [{ "path": "/**" }, { "path": "$HOME/**" }, { "path": "$DESKTOP/**" }, { "path": "$DOCUMENT/**" }, { "path": "$DOWNLOAD/**" }]
+      "allow": [{ "path": "/**" }]
     }
   ]
 }

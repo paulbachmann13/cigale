@@ -8,8 +8,7 @@ export const PAGES_MIME = 'application/x-cigale-pages';
 export interface PageListOptions {
   /** Largeur d'une miniature en pixels CSS. */
   width: number;
-  layout: 'list' | 'grid';
-  /** Clic (liste) ou double-clic (grille) : aller à cette page (à partir de 1). */
+  layout: 'list' | 'grid';  /** Clic (liste) ou double-clic (grille) : aller à cette page (à partir de 1). */
   onOpen: (page: number) => void;
   onSelectionChange: (selection: number[]) => void;
   /** Glisser-déposer : placer les pages (indices à partir de 0) avant la page d'origine `to`. */
@@ -62,6 +61,7 @@ export class PageList {
     const vp = first.getViewport({ scale: 1 });
     this.ratio = vp.height / vp.width;
     clear(this.el);
+    const frag = document.createDocumentFragment(); // un seul ajout au document pour les 500 miniatures
     for (let n = 1; n <= this.pdf.numPages; n++) {
       const canvas = h('canvas', { class: 'thumb-canvas' });
       this.sizeCanvas(canvas, this.ratio);
@@ -80,9 +80,10 @@ export class PageList {
         h('span', { class: 'thumb-label' }, String(n)),
       );
       this.items.push({ el, canvas, drawn: false });
-      this.el.append(el);
+      frag.append(el);
       this.observer.observe(el);
     }
+    this.el.append(frag);
     this.paintSelection();
     this.setCurrent(this.current);
   }

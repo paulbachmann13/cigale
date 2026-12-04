@@ -1,7 +1,7 @@
 {
   "name": "cigale",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Cigale — éditeur PDF local et gratuit (PWA)",
   "license": "Apache-2.0",
   "type": "module",
@@ -12,8 +12,10 @@
     "typecheck": "tsc --noEmit",
     "fixtures": "node --experimental-strip-types scripts/make-fixtures.ts",
     "test": "vitest run",
+    "verifier": "tsc --noEmit && vitest run",
     "test:e2e": "playwright test",
     "check:licenses": "node scripts/check-licenses.mjs",
+    "verify": "npm run typecheck && npm test && npm run check:licenses && npm run build",
     "tauri": "tauri",
     "build:mac": "tauri build --target universal-apple-darwin",
     "build:win": "tauri build --bundles nsis"
@@ -43,5 +45,10 @@
     "vite": "8.3.5",
     "vite-plugin-pwa": "2.0.0",
     "vitest": "5.1.0"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "14.0.7"
+    }
   }
 }

@@ -7,6 +7,7 @@ import type { Annot, AnnotDraft, AnnotPatch } from '../data/annotations';
 import type { Range } from '../data/page-ranges';
 import type { AddResult, Marks } from './annot-ops';
 import type { InkPage } from './ink-ops';
+import type { CompressLevel, CompressResult } from './compress-ops';
 import type { CropMargins, CropResult } from './crop-ops';
 import type { FillResult, FormValue } from './form-ops';
 import type { ProtectOptions, ProtectResult } from './protect-ops';
@@ -93,3 +94,6 @@ export const cropOp = (bytes: Uint8Array, margins: CropMargins, pages: number[] 
 export const redactOp = (bytes: Uint8Array, pages: RedactedPage[], options: RedactOptions, password: string | undefined, expectedPages: number) => run<RedactResult>({ kind: 'redact', bytes, pages, options, password, expectedPages });
 export const protectOp = (bytes: Uint8Array, options: ProtectOptions, password: string | undefined, expectedPages: number) => run<ProtectResult>({ kind: 'protect', bytes, options, password, expectedPages });
 export const unprotectOp = (bytes: Uint8Array, password: string | undefined, expectedPages: number) => run<ProtectResult>({ kind: 'unprotect', bytes, password, expectedPages });
+export function compressOp(bytes: Uint8Array, level: CompressLevel, password?: string, expectedPages?: number): OpHandle<CompressResult> {
+  return run<CompressResult>({ kind: 'compress', bytes, level, password, expectedPages });
+}

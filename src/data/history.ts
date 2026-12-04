@@ -62,6 +62,11 @@ export class History {
     return this.stack[this.cursor].inkVersions ?? EMPTY_VERSIONS;
   }
 
+  /** Jeton opaque désignant l'étape courante (à repasser à `replaceCurrent` pour viser CETTE étape même si la courante a changé entre-temps). */
+  get step(): object {
+    return this.stack[this.cursor];
+  }
+
   /** Étape d'écriture à la main : aucune copie du PDF, seulement l'action. */
   pushInk(ink: InkAction[], label: string): void {
     this.stack.length = this.cursor + 1;
@@ -74,9 +79,13 @@ export class History {
   /**
    * L'encre vient d'être écrite dans le PDF : l'étape courante garde ces nouveaux octets (même état pour l'utilisateur, autre
    * représentation). Les étapes voisines gardent les leurs : annuler un trait revient à leur encre, pas à ces octets.
+   * Si `step` (jeton de `step`) est donné, c'est CETTE étape qui est remplacée ; si elle n'existe plus, rien ne change (renvoie false).
    */
-  replaceCurrent(bytes: Uint8Array, inkVersions: ReadonlyMap<number, number>): void {
-    this.stack[this.cursor] = { ...this.stack[this.cursor], bytes, inkVersions };
+  replaceCurrent(bytes: Uint8Array, inkVersions: ReadonlyMap<number, number>, step?: object): boolean {
+    const index = step === undefined ? this.cursor : this.stack.indexOf(step as Snapshot);
+    if (index < 0) return false;
+    this.stack[index] = { ...this.stack[index], bytes, inkVersions };
+    return true;
   }
 
   push(bytes: Uint8Array, label: string): void {

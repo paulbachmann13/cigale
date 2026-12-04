@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /** Les tests tournent sur le build de production (service worker compris), sous le même chemin que GitHub Pages. */
-const PORT = 4173;
+const PORT = 4174;
 
 export default defineConfig({
   testDir: 'tests/e2e',

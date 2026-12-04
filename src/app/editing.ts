@@ -16,7 +16,8 @@ import type { RedactOptions, RedactedPage } from '../pdf/redact-ops';
 import type { HeaderFooterOptions, WatermarkOptions } from '../pdf/stamp-ops';
 import type { OcrPage } from '../pdf/ocr-ops';
 import type { ProtectOptions } from '../pdf/protect-ops';
-import { Cancelled, ocrLayerOp, addAnnotationsOp, protectOp, unprotectOp, cropOp, headerFooterOp, redactOp, watermarkOp, fillFormOp, applyOperation, deleteAnnotationsOp, extractOperation, inspectDocument, updateAnnotationOp, updateAnnotationsOp, setInkOp, normalizeInkOp, setDocumentInfoOp } from '../pdf/ops-client';
+import { Cancelled, ocrLayerOp, addAnnotationsOp, protectOp, unprotectOp, cropOp, headerFooterOp, redactOp, watermarkOp, fillFormOp, applyOperation, deleteAnnotationsOp, extractOperation, inspectDocument, updateAnnotationOp, updateAnnotationsOp, setInkOp, normalizeInkOp, setDocumentInfoOp, compressOp } from '../pdf/ops-client';
+import type { CompressLevel, CompressResult } from '../pdf/compress-ops';
 import { type PageOp, PageOpError } from '../pdf/page-ops';
 import { addBackup } from '../storage/backups';
 import { askPassword, confirmDialog, askNumber, showMessage } from './dialogs';
@@ -269,6 +270,19 @@ export class Editing {
     return this.annotOp(s, t.docTools.labels.watermark, () => watermarkOp(s.history.current, options, s.password, s.view.pageCount).promise);
   }
 
+  /**
+   * Adopte la compression (saisie validée, une étape d'annulation). `source` = octets analysés par `first` (le résultat de l'essai) ;
+   * recalculée seulement si le document a changé entre-temps. Renvoie le résultat adopté, ou null si rien n'a été adopté.
+   */
+  async compress(s: Session, level: CompressLevel, source: Uint8Array, first: CompressResult): Promise<CompressResult | null> {
+    let final = first;
+    const ok = await this.annotOp(s, t.docTools.labels.compress, async () => {
+      if (s.history.current !== source) final = await compressOp(s.history.current, level, s.password, s.view.pageCount).promise;
+      return final.bytes;
+    });
+    return ok ? final : null;
+  }
+
   /** Ajoute la couche de texte invisible issue de la reconnaissance de texte (OCR). */
   ocrLayer(s: Session, pages: OcrPage[]): Promise<boolean> {
     return this.annotOp(s, t.docTools.labels.ocr, () => ocrLayerOp(s.history.current, pages, s.password, s.view.pageCount).promise);
@@ -337,17 +351,20 @@ export class Editing {
    * les octets de l'étape courante sont simplement mis à jour. Appelée avant toute opération qui lit ou écrit le PDF.
    */
   private async syncInkInner(s: Session): Promise<boolean> {
-    const pages = s.ink.model.changedSince(s.history.inkVersions);
-    if (pages.length === 0) return true;
     try {
-      if (!(await this.confirmRisks(s))) return false;
-      const model = s.ink.model;
-      const versions = model.snapshot();
-      const written = pages.map((page) => ({ page, strokes: [...model.strokes(page)] }));
-      const bytes = await setInkOp(s.history.current, written, s.password, s.view.pageCount, this.host.author()).promise;
-      s.history.replaceCurrent(bytes, versions);
-      s.ink.viewStale = true;
-      return true;
+      // Plusieurs tours : un trait écrit PENDANT l'écriture crée une nouvelle étape, dont l'encre doit aussi entrer dans les octets.
+      for (let round = 0; round < 5; round++) {
+        const pages = s.ink.model.changedSince(s.history.inkVersions);
+        if (pages.length === 0) return true;
+        if (round === 0 && !(await this.confirmRisks(s))) return false;
+        const model = s.ink.model;
+        const versions = model.snapshot();
+        const written = pages.map((page) => ({ page, strokes: [...model.strokes(page)] }));
+        const step = s.history.step; // l'étape dont on écrit l'encre (la courante peut changer pendant l'attente)
+        const bytes = await setInkOp(s.history.current, written, s.password, s.view.pageCount, this.host.author()).promise;
+        if (s.history.replaceCurrent(bytes, versions, step)) s.ink.viewStale = true;
+      }
+      return s.ink.model.changedSince(s.history.inkVersions).length === 0;
     } catch (err) {
       await showMessage(t.editErrors.title, fmt(t.annot.failed, { name: s.name, detail: describe(err) }));
       return false;
@@ -360,16 +377,21 @@ export class Editing {
   }
 
   /** Fichier dont l'encre n'est pas dans son calque : on la range (une réécriture), puis la vue est rechargée. */
-  migrateInk(s: Session): Promise<void> {
-    return this.serial(async () => {
+  async migrateInk(s: Session, attempt = 0): Promise<void> {
+    const aborted = await this.serial(async () => {
       try {
+        const step = s.history.step; // jeton : l'étape visée, même si l'utilisateur trace pendant l'attente
         const bytes = await normalizeInkOp(s.history.current, s.password).promise;
-        s.history.replaceCurrent(bytes, new Map());
+        // Si l'étape a changé ou disparu pendant l'attente, on abandonne sans toucher à la vue ni au modèle d'encre.
+        if (!s.history.replaceCurrent(bytes, new Map(), step) || s.history.step !== step) return true;
         await this.host.reload(s, bytes, s.selection, s.view.pageCount);
       } catch {
         /* le document reste affiché tel quel : l'encre s'affichera en double jusqu'à la prochaine opération, rien n'est perdu */
       }
+      return false;
     });
+    // Abandon à cause d'un trait écrit pendant l'attente : nouvelle tentative (au plus 3 au total), une fois la file libérée.
+    if (aborted && attempt < 2) void this.migrateInk(s, attempt + 1);
   }
 
   /** Une action d'écriture vient d'être appliquée au modèle d'encre : une étape d'historique légère, sans rechargement. */

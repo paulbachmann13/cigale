@@ -21,8 +21,7 @@ export class DocView {
   readonly findController: PDFFindController;
   readonly viewer: PDFViewer;
   private rotation = 0;
-  firstRenderMs: number | null = null;
-  /** Résolu quand pdf.js a placé les pages (on peut alors restaurer page, mode et rotation). */
+  firstRenderMs: number | null = null;  /** Résolu quand pdf.js a placé les pages (on peut alors restaurer page, mode et rotation). */
   readonly ready: Promise<void>;
 
   /** `parent` doit déjà être affiché : pdf.js a besoin de mesurer le conteneur pour placer les pages. */
