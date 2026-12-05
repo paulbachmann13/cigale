@@ -544,6 +544,7 @@ export const fr = {
     palette: 'Rechercher une commande',
     palettePlaceholder: 'Tapez une commande (ex. enregistrer, filigrane)…',
     paletteEmpty: 'Aucune commande trouvée.',
+    paletteRecent: 'Récentes',
     apply: 'Appliquer',
     cancel: 'Annuler',
     scope: 'Pages concernées',

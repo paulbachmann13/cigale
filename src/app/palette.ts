@@ -21,10 +21,55 @@ function filterItems(items: MenuItem[], query: string): MenuItem[] {
   return [...hits.filter(starts), ...hits.filter((it) => !starts(it))];
 }
 
+export const RECENT_KEY = 'cigale.palette.recentes';
+export const RECENT_MAX = 5;
+
+/** Ajoute `id` en tête de la liste (sans doublon), au plus `max` identifiants. */
+export function pushRecent(list: string[], id: string, max = RECENT_MAX): string[] {
+  return [id, ...list.filter((x) => x !== id)].slice(0, max);
+}
+
+/** Commandes récentes présentes dans `commands`, dans l'ordre de `recentIds` (les absentes sont ignorées). */
+export function recentOf(commands: MenuItem[], recentIds: string[], max = RECENT_MAX): MenuItem[] {
+  const out: MenuItem[] = [];
+  for (const id of recentIds) {
+    const it = commands.find((c) => c.id === id);
+    if (it && !out.includes(it)) out.push(it);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Récentes en tête, puis le reste des commandes dans leur ordre d'origine. */
+export function orderWithRecent(commands: MenuItem[], recentIds: string[], max = RECENT_MAX): MenuItem[] {
+  const rec = recentOf(commands, recentIds, max);
+  return [...rec, ...commands.filter((c) => !rec.includes(c))];
+}
+
+/** Lit la liste des récentes ; toute erreur de localStorage donne une liste vide. */
+export function readRecent(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeRecent(list: string[]): void {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    /* stockage indisponible : pas de mémoire des récentes */
+  }
+}
+
 export function openPalette(items: MenuItem[]): void {
   if (opened) return;
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const available = items.filter((it) => !it.disabled);
+  let recents = readRecent();
 
   const input = h('input', {
     id: 'palette-input',
@@ -55,6 +100,9 @@ export function openPalette(items: MenuItem[]): void {
       input.removeAttribute('aria-activedescendant');
       list.append(h('li', { role: 'presentation', class: 'palette-empty', 'aria-disabled': 'true' }, t.docTools.paletteEmpty));
       return;
+    }
+    if (!input.value.trim() && recentOf(available, recents).length > 0) {
+      list.append(h('li', { role: 'presentation', class: 'palette-group', 'aria-hidden': 'true' }, t.docTools.paletteRecent));
     }
     shown.forEach((it, i) => {
       const isActive = i === active;
@@ -92,6 +140,11 @@ export function openPalette(items: MenuItem[]): void {
   };
 
   const choose = (it: MenuItem) => {
+    recents = pushRecent(
+      recents.filter((id) => available.some((c) => c.id === id)),
+      it.id,
+    );
+    writeRecent(recents);
     close();
     it.run();
   };
@@ -115,7 +168,7 @@ export function openPalette(items: MenuItem[]): void {
   };
 
   input.addEventListener('input', () => {
-    shown = filterItems(available, input.value);
+    shown = input.value.trim() ? filterItems(available, input.value) : orderWithRecent(available, recents);
     active = 0;
     paint();
   });
@@ -125,7 +178,7 @@ export function openPalette(items: MenuItem[]): void {
   });
 
   opened = overlay;
-  shown = available;
+  shown = orderWithRecent(available, recents);
   document.body.append(overlay);
   paint();
   input.focus();

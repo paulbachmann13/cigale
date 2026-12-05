@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [1.9.2] — 2026-12-05
+
+### Ajouté
+- **Palette de commandes (⌘K)** : les commandes utilisées récemment s'affichent en premier.
+
+### Modifié
+- **Pivoter ou supprimer une page d'un gros document est environ deux à quatre fois plus rapide.**
+
 ## [1.9.1] — 2026-12-05
 
 ### Modifié

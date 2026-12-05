@@ -36,6 +36,19 @@ test('la recherche ignore les accents et Échap ferme la palette', async ({ page
   await expect(page.locator('#command-palette')).toHaveCount(0);
 });
 
+test('une commande exécutée revient en tête des récentes', async ({ page }) => {
+  await openDoc(page);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.locator('#palette-input').fill('filigr');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#dialog-watermark')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.locator('#palette-list .palette-group')).toHaveText('Récentes');
+  await expect(page.locator('#palette-list [role="option"]').first()).toHaveAttribute('id', 'palette-opt-tool-watermark');
+});
+
 test('la flèche bas change l’option active', async ({ page }) => {
   await openDoc(page);
   await page.keyboard.press('ControlOrMeta+k');

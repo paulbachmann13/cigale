@@ -345,6 +345,7 @@ fieldset.scope { border: 1px solid var(--border); border-radius: 8px; margin: 10
 .palette-opt.active { background: var(--hover); }
 .palette-opt kbd { font: inherit; color: var(--muted); }
 .palette-empty { padding: 12px 16px; color: var(--muted); }
+.palette-group { padding: 6px 16px 2px; color: var(--muted); font-size: .8em; text-transform: uppercase; letter-spacing: .04em; }
 .dock-grip:active { cursor: grabbing; }
 .dock-group { display: inline-flex; align-items: center; gap: 4px; }
 /* sur les côtés, les groupes se rangent sur deux colonnes : la barre reste courte même sur un petit écran */
