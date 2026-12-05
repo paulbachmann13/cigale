@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [1.9.1] — 2026-12-05
+
+### Modifié
+- **Pivoter ou supprimer une page est beaucoup plus rapide** : sur un document de 500 pages, supprimer une page prend environ 0,2 seconde au lieu de près d'une seconde, et pivoter environ 0,5 seconde au lieu d'une seconde. Le document produit est exactement le même qu'avant.
+
 ## [1.9.0] — 2026-12-05
 
 ### Ajouté

@@ -25,6 +25,7 @@ comparer surtout les ordres de grandeur.
 | Dessin du trait en cours, moyenne | 0,05 ms | 0,05 ms |
 | Redessin de l'encre de la page, moyenne | 1,50 ms | 0,80–0,90 ms (−45 %) |
 | Pivoter / supprimer / annuler (500 p.) | 968 / 847 / 231 ms | 951 / 829 / 212 ms |
+| Pivoter / supprimer / annuler (500 p.), 1.9.1 | 960 / 840 / 226 ms | 431–516 / 217–230 / 207–221 ms (chargement et enregistrement sans pause dans le worker) |
 
 Changements :
 - fin d'un trait : le nouveau trait est ajouté par-dessus l'encre déjà dessinée (`Annotator.appendInk`) au lieu de redessiner
@@ -43,8 +44,8 @@ Mesurées sur un MacBook Apple Silicon, document synthétique de 500 pages (≈ 
 | Opération | Mesure | Cible |
 |---|---|---|
 | Première page d'un PDF de 500 pages (navigateur) | ≈ 130 ms | < 2 s |
-| Pivoter une page, 500 pages (worker + rechargement + miniatures, navigateur) | ≈ 1,0 s | < 3 s |
-| Supprimer une page, 500 pages (navigateur) | ≈ 0,9 s | < 3 s |
+| Pivoter une page, 500 pages (worker + rechargement + miniatures, navigateur) | ≈ 0,5 s (1.9.1) | < 3 s |
+| Supprimer une page, 500 pages (navigateur) | ≈ 0,2 s (1.9.1) | < 3 s |
 | Annuler, 500 pages (navigateur) | ≈ 0,1 s | < 3 s |
 | Pivoter 50 pages sur 500 (moteur seul) | ≈ 0,1 s | < 8 s |
 | Supprimer 100 pages sur 500 (moteur seul) | ≈ 0,1 s | < 10 s |
