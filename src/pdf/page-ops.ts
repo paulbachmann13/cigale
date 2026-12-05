@@ -62,7 +62,8 @@ export interface Inspection {
 }
 
 // preserveXFA : sinon pdf-lib supprime les formulaires XFA (ils deviendraient vides dans Acrobat)
-const loadOpts = (password?: string) => ({ updateMetadata: false, password, throwOnInvalidObject: false, preserveXFA: true });
+// parseSpeed: Infinity : pas de pause (setTimeout) entre les objets : ce code tourne dans un Web Worker, la pause ne sert à rien.
+const loadOpts = (password?: string) => ({ updateMetadata: false, password, throwOnInvalidObject: false, preserveXFA: true, parseSpeed: Infinity });
 
 /**
  * Document déchiffré par pdf-lib : la référence « /Info » (titre, auteur, dates…) est perdue du trailer, donc absente à
@@ -101,7 +102,7 @@ export async function loadForEdit(bytes: Uint8Array, password?: string): Promise
     restoreInfoReference(doc);
     let permissions: Permissions = RESTRICTIVE;
     try {
-      const raw = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false });
+      const raw = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false, parseSpeed: Infinity });
       const enc = raw.context.lookup(raw.context.trailerInfo.Encrypt, PDFDict);
       const P = enc?.lookupMaybe(PDFName.of('P'), PDFNumber)?.asNumber();
       if (P !== undefined) permissions = permissionsFromP(P | 0);

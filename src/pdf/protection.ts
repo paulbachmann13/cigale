@@ -141,5 +141,6 @@ export async function saveDoc(doc: PDFDocument): Promise<Uint8Array> {
     });
   }
   // updateFieldAppearances: false : pdf-lib redessinerait sinon tous les champs de formulaire existants (polices, mise en forme)
-  return doc.save({ updateFieldAppearances: false });
+  // objectsPerTick: Infinity : pas de pause (setTimeout) tous les 50 objets : ce code tourne dans un Web Worker.
+  return doc.save({ updateFieldAppearances: false, objectsPerTick: Infinity });
 }

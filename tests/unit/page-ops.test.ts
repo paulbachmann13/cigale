@@ -35,6 +35,15 @@ describe('opérations sur les pages', () => {
     expect(r.bytes.length).toBeLessThan(src.length);
   });
 
+  it('pivoter puis supprimer : le fichier rouvert garde la bonne rotation sur la bonne page et le texte des autres', async () => {
+    const rotated = await applyOp(await makePdf(4), { op: 'rotate', pages: [2], delta: 90 });
+    const r = await applyOp(rotated.bytes, { op: 'delete', pages: [0] });
+    const pages = await readPages(r.bytes);
+    expect(pages).toHaveLength(3);
+    expect(pages.map((p) => p.text)).toEqual(['marque2', 'marque3', 'marque4']);
+    expect(pages.map((p) => p.rotate)).toEqual([0, 90, 0]);
+  });
+
   it('refuse de supprimer toutes les pages', async () => {
     const src = await makePdf(2);
     await expect(applyOp(src, { op: 'delete', pages: [0, 1] })).rejects.toThrow();
