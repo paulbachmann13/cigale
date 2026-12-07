@@ -1,6 +1,6 @@
 # Fonctionnalités et limites connues
 
-État : **version 1.1** (1.0 + formulaires, signature, caviardage, filigrane, en-têtes, recadrage, export en images).
+État : **version 1.10** (l'historique version par version est dans `CHANGELOG.md`).
 
 ## Fonctionnalités
 
@@ -33,7 +33,7 @@
 ### Fiabilité (étape 5)
 - **Documents protégés** : un PDF ouvert avec mot de passe reste protégé après toute opération (modifier, commenter, extraire, diviser, combiner) : même mot de passe d'ouverture, mêmes restrictions, AES-256. Avertissement avant la première modification (l'ancien mot de passe propriétaire est remplacé). Un PDF à restrictions seules (copie interdite, sans mot de passe d'ouverture) se modifie aussi et garde ses restrictions.
 - **Sauvegarde automatique** : 2 s après la dernière modification (et quand la page est masquée), copie dans IndexedDB ; « Reprendre » sur l'accueil ; supprimée à l'enregistrement, à la fermeture ou sur choix ; réglable ; jamais envoyée ailleurs. Les documents protégés restent chiffrés dans la sauvegarde.
-- **Imprimer** (⌘P) : toutes les pages / page affichée / plages ; commentaires compris ; chaque page est dessinée à 200 dpi puis la boîte du système s'ouvre (« Enregistrer au format PDF » possible) ; dans l'application Mac aussi.
+- **Imprimer** (⌘P) : toutes les pages / page affichée / plages ; 1, 2 ou 4 pages par feuille (format de la première page) ; commentaires compris ; chaque page est dessinée à 200 dpi puis la boîte du système s'ouvre (« Enregistrer au format PDF » possible) ; dans l'application Mac aussi.
 - **Corpus de PDF difficiles** (`tests/unit/corpus.test.ts`) : octets parasites avant l'en-tête, nombre de pages faux, page sans type, fichier tronqué, table des références fausse, page tournée avec zone de recadrage décalée, attributs hérités, chiffrement AES-256 / AES-128 / RC4, restrictions seules, 30 pages liées entre elles, formulaires et XFA. Pour chacun et pour chaque opération : refus clair ou résultat qui se rouvre avec le bon nombre de pages. **200 mutations aléatoires** d'un PDF (octets changés, morceaux supprimés ou dupliqués, troncature) : aucun blocage, aucun résultat faux.
 - **Safari** : toute la batterie de tests automatiques tourne aussi sur WebKit.
 
@@ -82,6 +82,7 @@
 - **Vraies annotations PDF** (Highlight, Underline, StrikeOut, Text + Popup, FreeText, Ink, Square, Circle, Line, Stamp) avec **flux d'apparence** : le rendu vient du fichier lui-même. Auteur (réglable), date, `NM` unique.
 - **Sélection** : déplacer (glisser), redimensionner (coins : rectangle, ellipse, zone de texte, tampon), couleur, épaisseur, taille du texte, double-clic pour modifier le texte, ⌫ pour supprimer.
 - **Panneau Commentaires** : liste par page (auteur, date, texte), filtre, aller au commentaire, modifier, **répondre** (fils de discussion, `IRT`), supprimer (les réponses partent avec le parent). Commentaires d'autres logiciels listés et marqués « Créé dans un autre logiciel ».
+- **Exporter les commentaires** (bouton du panneau Commentaires, Fichier, ⌘K) : fichier Markdown « <nom du PDF> - commentaires.md », groupé par page (`src/data/comments-export.ts`) ; pour chaque commentaire : type en français, auteur s'il existe, contenu s'il y en a, réponses en sous-liste. Aucun commentaire : message, aucun fichier. Limites : ni date, ni couleur, ni position ; le texte d'un dessin ou d'un tampon n'est pas extrait ; l'écriture manuscrite comptée comme « Dessin » ne détaille pas les traits.
 - Chaque ajout est une étape de l'historique (annuler / rétablir) ; le document n'est écrit sur le disque que par « Enregistrer ». Les commentaires suivent leurs pages quand on les réorganise.
 
 ### Combiner et diviser (étape 3)

@@ -9,6 +9,7 @@ export interface CommentsHost {
   edit(id: string, text: string): void;
   remove(id: string): void;
   reply(parentId: string, page: number, text: string): void;
+  exportAll(): void;
 }
 
 const ICON: Record<string, IconName> = {
@@ -39,7 +40,8 @@ export class CommentsPanel {
 
   constructor(private host: CommentsHost) {
     this.filter.addEventListener('input', () => this.render());
-    this.el.append(h('div', { class: 'comments-head' }, this.filter, this.count), this.list);
+    const exportBtn = h('button', { type: 'button', class: 'link', id: 'comments-export', onclick: () => this.host.exportAll() }, t.annot.exportComments);
+    this.el.append(h('div', { class: 'comments-head' }, this.filter, this.count), exportBtn, this.list);
   }
 
   update(annots: Annot[], selectedId: string | null) {

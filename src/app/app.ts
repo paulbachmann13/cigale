@@ -1,5 +1,7 @@
 import { COLORS, type Annot, STAMPS, type Rgb, rgbToCss } from '../data/annotations';
+import { commentsMarkdown } from '../data/comments-export';
 import { History } from '../data/history';
+import { sanitizeFileName } from '../data/page-ranges';
 import { classifyPdfError, hasPdfHeader } from '../data/pdf-files';
 import { formatZoom, stepZoom } from '../data/zoom';
 import { fmt, plural, t } from '../i18n/fr';
@@ -26,6 +28,7 @@ import { openPalette } from './palette';
 import { openCompressDialog } from './compress';
 import { buildOutline } from './outline';
 import { printDocument } from './print';
+import { downloadBytes } from './save';
 import { destroyWindow, isTauri, onCloseRequested, onFinderOpen, onQuitRequest, quitApp, takeStartupOpens, tauriHandleFromPath } from './tauri-files';
 import { PageList } from './pagelist';
 import { openCombineDialog, openSplitDialog } from './tools';
@@ -322,6 +325,7 @@ export class App {
       { id: 'save', label: t.file.save, shortcut: `${mod}S`, disabled: !has, run: () => void this.save(), separatorBefore: true },
       { id: 'save-as', label: t.file.saveAs, shortcut: isMac ? '⇧⌘S' : 'Ctrl+Maj+S', disabled: !has, run: () => void this.saveAs() },
       { id: 'print', label: t.file.print, shortcut: `${mod}P`, disabled: !has, run: () => void this.print() },
+      { id: 'export-comments', label: t.annot.exportComments, disabled: !has, run: () => void this.exportComments() },
       { id: 'properties', label: t.file.properties, disabled: !has, run: () => s && void openPropertiesDialog(s, this.editing) },
       { id: 'close', label: t.file.close, disabled: !has, run: () => s && void this.close(s.id), separatorBefore: true },
       ...(isTauri() ? [{ id: 'update', label: t.update.check, run: () => void this.checkForUpdates(false), separatorBefore: true }] : []),
@@ -1511,6 +1515,26 @@ export class App {
     };
   }
 
+  /** « Exporter les commentaires… » : un fichier Markdown groupé par page ; rien n'est créé s'il n'y a aucun commentaire. */
+  private async exportComments(): Promise<void> {
+    const s = this.active;
+    if (!s) return;
+    if (isDirtyForm(s)) await this.editing.flushForm(s);
+    const md = commentsMarkdown(s.annots, {
+      title: fmt(t.annot.exportCommentsTitle, { name: s.name }),
+      page: (n) => fmt(t.annot.page, { n }),
+      kind: (a) => t.annot.kinds[a.kind],
+      reply: t.annot.exportCommentsReply,
+    });
+    if (!md) return void toast(t.annot.exportCommentsNone);
+    const name = `${sanitizeFileName(s.name.replace(/\.pdf$/i, ''))} - commentaires.md`;
+    try {
+      if (await downloadBytes(name, new TextEncoder().encode(md), 'text/markdown;charset=utf-8')) toast(fmt(t.annot.exportCommentsDone, { name }));
+    } catch (e) {
+      toast(fmt(t.annot.exportCommentsFailed, { detail: e instanceof Error ? e.message : String(e) }));
+    }
+  }
+
   private commentsHost(s: Session) {
     return {
       select: (a: Annot) => {
@@ -1521,6 +1545,7 @@ export class App {
         s.view.viewer.scrollPageIntoView({ pageNumber: a.page + 1, destArray: [null, { name: 'XYZ' }, Math.max(0, a.rect[0] - 30), a.rect[3] + 60, null] });
         this.syncStyleUi();
       },
+      exportAll: () => void this.exportComments(),
       edit: (id: string, text: string) => void this.editing.updateAnnot(s, id, { contents: text }),
       remove: (id: string) => void this.editing.removeAnnots(s, [id]),
       reply: (parentId: string, page: number, text: string) => {
