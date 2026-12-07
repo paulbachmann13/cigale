@@ -31,7 +31,8 @@ const openCommented = async (page: Page, name = 'rapport.pdf') => {
 };
 
 const expectMarkdown = async (download: import('@playwright/test').Download) => {
-  expect(download.suggestedFilename()).toBe('rapport - commentaires.md');
+  // WebKit sous Linux remplace les espaces du nom proposé par des « _ »
+  expect(download.suggestedFilename()).toMatch(/^rapport[ _]-[ _]commentaires\.md$/);
   const md = readFileSync((await download.path())!, 'utf8');
   expect(md).toBe(
     ['# Commentaires — rapport.pdf', '', '## Page 1', '', '- **Surlignage** — Marie : À relire', '- **Note** : Vérifier le chiffre', '', '## Page 2', '', '- **Rectangle**', ''].join('\n'),
