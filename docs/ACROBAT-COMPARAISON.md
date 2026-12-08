@@ -12,7 +12,7 @@ Légende : **Oui** = disponible · **Partiel** = avec des limites (voir la note)
 | Fichiers récents | Oui | Noms seulement, sur l'appareil |
 | Enregistrer (⌘S), Enregistrer sous (⇧⌘S) | Oui | Écriture vérifiée ; version précédente gardée ; Safari/Firefox : copie téléchargée |
 | Annuler / Rétablir (⌘Z, ⇧⌘Z) | Oui | Pages, commentaires, formulaires et écriture (trait par trait) |
-| Imprimer (⌘P) | Partiel | Pages, plages, commentaires ; pages rasterisées à 200 dpi ; pas de mise à l'échelle ni de réglages avancés |
+| Imprimer (⌘P) | Partiel | Pages, plages, commentaires, 2 ou 4 par feuille ; pages rasterisées à 200 dpi ; pas de mise à l'échelle ni de réglages avancés |
 | Propriétés du document | Oui (1.7) | Taille, pages, format, version, dates ; titre, auteur, sujet, mots-clés modifiables ; XMP non touché |
 | Protéger par mot de passe / retirer la protection | Oui | AES-256 ; restrictions + mot de passe propriétaire |
 | Ouvrir un PDF protégé par mot de passe | Oui | Reste protégé après modification |

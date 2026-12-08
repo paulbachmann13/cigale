@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [1.10.0] — 2026-12-07
+
+### Ajouté
+- **Exporter les commentaires** : un fichier texte (Markdown) qui liste les commentaires du document, page par page, avec leur type (surlignage, note, zone de texte, dessin…), leur auteur et leur texte. Le bouton est dans le panneau Commentaires ; la commande est aussi dans le menu Fichier et dans la palette ⌘K. Le fichier s'appelle « nom du PDF - commentaires.md ». S'il n'y a aucun commentaire, Cigale le dit et ne crée rien.
+- **Imprimer 2 ou 4 pages par feuille** (⌘P › « Pages par feuille »), pratique pour des polys et des diapositives.
+
 ## [1.9.2] — 2026-12-05
 
 ### Ajouté

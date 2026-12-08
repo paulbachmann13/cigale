@@ -4,6 +4,7 @@
  * Même méthode dans le navigateur et dans l'application Mac (WebKit n'imprime pas un cadre, seulement la fenêtre).
  */
 import { parseRanges, rangesToIndices } from '../data/page-ranges';
+import { type PagesPerSheet, groupBySheet, sheetLayout } from '../data/print-layout';
 import { fmt, t } from '../i18n/fr';
 import { modal, showMessage } from './dialogs';
 import { h, toast } from './dom';
@@ -12,8 +13,8 @@ import type { Session } from './session';
 const DPI = 200;
 const MAX_PAGES = 300;
 
-/** Boîte « Imprimer » : toutes les pages, la page affichée, ou des plages. Renvoie les indices, ou null si annulé. */
-function askPages(s: Session): Promise<number[] | null> {
+/** Boîte « Imprimer » : toutes les pages, la page affichée, ou des plages. Renvoie le choix, ou null si annulé. */
+function askPages(s: Session): Promise<{ pages: number[]; perSheet: PagesPerSheet } | null> {
   const total = s.view.pageCount;
   return new Promise((resolve) => {
     let answer: number[] | null = null;
@@ -27,9 +28,11 @@ function askPages(s: Session): Promise<number[] | null> {
     const range = h('input', { type: 'text', id: 'print-range-text', placeholder: '1-3, 5', 'aria-label': t.print.range });
     range.addEventListener('focus', () => (custom.input.checked = true));
     const error = h('p', { class: 'dialog-error', id: 'print-error', role: 'alert' });
+    const perSheet = h('select', { id: 'print-per-sheet' }, ...[1, 2, 4].map((n) => h('option', { value: String(n) }, String(n))));
     const dlg = modal((close) => [
       h('h2', {}, t.print.title),
       h('div', { class: 'split-modes', style: 'flex-direction:column;gap:8px' }, all.el, current.el, h('div', { class: 'combine-tools' }, custom.el, range)),
+      h('label', { class: 'check' }, t.print.perSheet, perSheet),
       error,
       h(
         'div',
@@ -56,14 +59,15 @@ function askPages(s: Session): Promise<number[] | null> {
           t.print.go,
         ),
       ),
-    ], () => resolve(answer));
+    ], () => resolve(answer ? { pages: answer, perSheet: Number(perSheet.value) as PagesPerSheet } : null));
     dlg.id = 'dialog-print';
   });
 }
 
 export async function printDocument(s: Session, overlay: (text: string, onCancel: () => void) => (f: number) => void, idle: () => void): Promise<void> {
-  const pages = await askPages(s);
-  if (!pages || pages.length === 0) return;
+  const choice = await askPages(s);
+  if (!choice || choice.pages.length === 0) return;
+  const { pages, perSheet } = choice;
   document.getElementById('print-root')?.remove(); // une impression précédente non nettoyée
   document.getElementById('print-style')?.remove();
   let cancelled = false;
@@ -84,7 +88,8 @@ export async function printDocument(s: Session, overlay: (text: string, onCancel
       const page = await pdf.getPage(index + 1);
       const base = page.getViewport({ scale: 1 });
       if (k === 0) firstSize = [base.width, base.height];
-      const scale = Math.min(DPI / 72, Math.sqrt(2 ** 25 / (base.width * base.height))); // pas plus de 33 Mpx par page
+      // pas plus de 33 Mpx par page ; en réduit (2 ou 4 par feuille), moins de points suffisent
+      const scale = Math.min(DPI / 72 / (perSheet === 1 ? 1 : Math.SQRT2), Math.sqrt(2 ** 25 / (base.width * base.height)));
       const viewport = page.getViewport({ scale });
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(viewport.width);
@@ -107,7 +112,18 @@ export async function printDocument(s: Session, overlay: (text: string, onCancel
     // Les images doivent être décodées avant d'imprimer, sinon des pages sortent blanches.
     await Promise.all(Array.from(root.querySelectorAll('img')).map((i) => i.decode().catch(() => undefined)));
     if (cancelled) return cleanup();
-    const style = h('style', { id: 'print-style' }, `@page { size: ${(firstSize[0] / 72).toFixed(3)}in ${(firstSize[1] / 72).toFixed(3)}in; margin: 0 }`);
+    const sheet = sheetLayout(perSheet, firstSize);
+    const inches = (pt: number) => `${(pt / 72).toFixed(3)}in`;
+    if (perSheet > 1) {
+      for (const group of groupBySheet(Array.from(root.querySelectorAll('img')), perSheet)) {
+        const el = h('div', { class: 'print-sheet' }, ...group);
+        // largeur de la zone imprimable (Safari garde ses marges) ; hauteur un peu moindre : pas de feuille blanche
+        el.style.aspectRatio = `${sheet.width} / ${sheet.height - 2}`;
+        el.style.gridTemplate = `repeat(${sheet.rows}, minmax(0, 1fr)) / repeat(${sheet.cols}, minmax(0, 1fr))`;
+        root.append(el);
+      }
+    }
+    const style = h('style', { id: 'print-style' }, `@page { size: ${inches(sheet.width)} ${inches(sheet.height)}; margin: 0 }`);
     document.head.append(style);
     idle();
     window.addEventListener('afterprint', cleanup, { once: true });

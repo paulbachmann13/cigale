@@ -77,3 +77,19 @@ test('les annotations sont imprimées', async ({ page }) => {
   });
   expect(red).toBeGreaterThan(500);
 });
+
+test('2 pages par feuille : 3 pages donnent 2 feuilles horizontales', async ({ page, browserName }) => {
+  await page.evaluate(() => (window.print = () => undefined));
+  await openPdf(page, 'simple-3p.pdf');
+  await waitFirstPage(page);
+  await page.keyboard.press('ControlOrMeta+p');
+  await page.selectOption('#print-per-sheet', '2');
+  await page.click('#print-go');
+  await expect(page.locator('#print-root .print-sheet')).toHaveCount(2);
+  await expect(page.locator('#print-root .print-sheet').first().locator('img')).toHaveCount(2);
+  await page.emulateMedia({ media: 'print' });
+  const [w, h] = await page.locator('#print-root .print-sheet').first().evaluate((e) => [e.clientWidth, e.clientHeight]);
+  expect(w!).toBeGreaterThan(h!);
+  // page.pdf n'existe que sous Chromium
+  if (browserName === 'chromium') expect((await page.pdf({ preferCSSPageSize: true })).toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(2);
+});
