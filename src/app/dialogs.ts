@@ -108,6 +108,28 @@ export function askUnsaved(name: string): Promise<'save' | 'discard' | 'cancel'>
   });
 }
 
+/** Le fichier a été modifié par un autre logiciel depuis son ouverture : que faire de l'enregistrement ? */
+export function askChangedOnDisk(name: string): Promise<'saveAs' | 'replace' | 'cancel'> {
+  return new Promise((resolve) => {
+    let answer: 'saveAs' | 'replace' | 'cancel' = 'cancel';
+    const pick = (a: typeof answer, close: () => void) => () => ((answer = a), close());
+    modal(
+      (close) => [
+        h('h2', {}, t.save.changedTitle),
+        h('p', { class: 'dialog-text' }, fmt(t.save.changedMessage, { name })),
+        h(
+          'div',
+          { class: 'dialog-actions' },
+          h('button', { id: 'changed-cancel', onclick: pick('cancel', close) }, t.confirm.cancel),
+          h('button', { id: 'changed-replace', onclick: pick('replace', close) }, t.save.changedReplace),
+          h('button', { id: 'changed-save-as', class: 'primary', onclick: pick('saveAs', close) }, t.save.changedSaveAs),
+        ),
+      ],
+      () => resolve(answer),
+    ).id = 'dialog-changed';
+  });
+}
+
 /** Demande un nombre entier entre min et max ; null si annulé. */
 export function askNumber(title: string, label: string, min: number, max: number, initial: number, okLabel: string, cancelLabel: string): Promise<number | null> {
   return new Promise((resolve) => {

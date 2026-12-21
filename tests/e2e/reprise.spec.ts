@@ -72,3 +72,19 @@ test('réglage : sans sauvegarde automatique, rien n’est gardé', async ({ pag
   await page.reload();
   await expect(page.locator('#no-drafts')).toBeVisible();
 });
+
+test('la saisie d’un formulaire est sauvegardée elle aussi, jusqu’à la dernière frappe', async ({ page }) => {
+  await openPdf(page, 'formulaire.pdf');
+  await waitFirstPage(page);
+  const nom = page.locator('.doc-view:not([hidden]) .annotationLayer [name="nom"]').first();
+  await nom.fill('Début');
+  await page.waitForTimeout(3500); // une première sauvegarde a lieu…
+  await nom.pressSequentially(' et fin'); // …puis on continue à taper
+  await expect(nom).toBeFocused(); // la sauvegarde n'a pas rechargé la page
+  await page.waitForTimeout(3500);
+  await page.reload();
+  await expect(page.locator('#drafts-list li[data-draft]')).toHaveCount(1);
+  await page.click('[data-resume]');
+  await waitFirstPage(page);
+  await expect(page.locator('.doc-view:not([hidden]) .annotationLayer [name="nom"]').first()).toHaveValue('Début et fin');
+});

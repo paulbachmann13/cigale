@@ -1,7 +1,8 @@
-/** Export des commentaires en Markdown : logique pure (les libellés français sont fournis par l'appelant). */
+/** Export des commentaires en Word ou en Markdown : logique pure (les libellés français sont fournis par l'appelant). */
 import type { Annot } from './annotations';
+import { type DocxParagraph, buildDocx } from './docx';
 
-export interface CommentsMarkdownLabels {
+export interface CommentsLabels {
   /** Titre du fichier (« Commentaires — nom.pdf »). */
   title: string;
   /** « Page {n} » */
@@ -29,14 +30,19 @@ const body = (s: string, indent: string) =>
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-const entry = (a: Annot, label: CommentsMarkdownLabels, indent: string, reply: boolean) => {
+const entry = (a: Annot, label: CommentsLabels, indent: string, reply: boolean) => {
   const head = [reply ? `*${label.reply}*` : `**${label.kind(a)}**`, a.author.trim() ? `— ${oneLine(a.author)}` : ''].filter(Boolean).join(' ');
   const text = a.contents.trim();
   return `${indent}- ${head}${text ? ` : ${body(text, `${indent}  `)}` : ''}`;
 };
 
-/** Le texte Markdown des commentaires, groupés par page (du haut vers le bas), réponses sous leur commentaire. Chaîne vide s'il n'y en a aucun. */
-export function commentsMarkdown(annots: Annot[], label: CommentsMarkdownLabels): string {
+interface Item {
+  annot: Annot;
+  reply: boolean;
+}
+
+/** Les commentaires dans l'ordre de lecture : par page, du haut vers le bas, réponses à la suite de leur commentaire. */
+function readingOrder(annots: Annot[]): { page: number; items: Item[] }[] {
   const ids = new Set(annots.map((a) => a.id));
   // une réponse dont le parent a disparu reste visible, comme un commentaire à part entière
   const top = annots.filter((a) => !a.replyTo || !ids.has(a.replyTo));
@@ -53,22 +59,44 @@ export function commentsMarkdown(annots: Annot[], label: CommentsMarkdownLabels)
       top.push(a);
       reach(a);
     }
-  if (top.length === 0) return '';
   const repliesOf = (id: string) => annots.filter((a) => a.replyTo === id);
-  const out = [`# ${oneLine(label.title)}`];
-  let page = -1;
+  const pages: { page: number; items: Item[] }[] = [];
   for (const a of [...top].sort((x, y) => x.page - y.page || y.rect[3] - x.rect[3])) {
-    if (a.page !== page) {
-      page = a.page;
-      out.push('', `## ${label.page(page + 1)}`, '');
-    }
-    out.push(entry(a, label, '', false));
+    if (pages[pages.length - 1]?.page !== a.page) pages.push({ page: a.page, items: [] });
+    const items = pages[pages.length - 1]!.items;
+    items.push({ annot: a, reply: false });
     // les réponses à une réponse suivent, au même niveau (aucune n'est perdue)
     const queue = repliesOf(a.id).filter((r) => r !== a);
     for (let i = 0; i < queue.length; i++) {
-      out.push(entry(queue[i]!, label, '  ', true));
+      items.push({ annot: queue[i]!, reply: true });
       queue.splice(i + 1, 0, ...repliesOf(queue[i]!.id).filter((r) => r !== a && !queue.includes(r)));
     }
   }
+  return pages;
+}
+
+/** Le texte Markdown des commentaires, groupés par page. Chaîne vide s'il n'y en a aucun. */
+export function commentsMarkdown(annots: Annot[], label: CommentsLabels): string {
+  if (annots.length === 0) return '';
+  const out = [`# ${oneLine(label.title)}`];
+  for (const { page, items } of readingOrder(annots)) {
+    out.push('', `## ${label.page(page + 1)}`, '');
+    for (const { annot, reply } of items) out.push(entry(annot, label, reply ? '  ' : '', reply));
+  }
   return `${out.join('\n')}\n`;
+}
+
+/** Le même contenu en document Word. */
+export function commentsDocx(annots: Annot[], label: CommentsLabels): Uint8Array {
+  const title = oneLine(label.title);
+  const paras: DocxParagraph[] = [{ runs: [{ text: title, bold: true, size: 16 }] }];
+  for (const { page, items } of readingOrder(annots)) {
+    paras.push({ runs: [{ text: label.page(page + 1), bold: true, size: 13 }] });
+    for (const { annot, reply } of items) {
+      const author = annot.author.trim() ? ` — ${oneLine(annot.author)}` : '';
+      const text = annot.contents.replace(/\r\n?/g, '\n').trim();
+      paras.push({ indent: reply ? 1 : 0, runs: [{ text: reply ? label.reply : label.kind(annot), bold: !reply, italic: reply }, { text: `${author}${text ? ` : ${text}` : ''}` }] });
+    }
+  }
+  return buildDocx([paras], title);
 }

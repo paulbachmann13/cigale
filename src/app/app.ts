@@ -1,7 +1,5 @@
 import { COLORS, type Annot, STAMPS, type Rgb, rgbToCss } from '../data/annotations';
-import { commentsMarkdown } from '../data/comments-export';
 import { History } from '../data/history';
-import { sanitizeFileName } from '../data/page-ranges';
 import { classifyPdfError, hasPdfHeader } from '../data/pdf-files';
 import { formatZoom, stepZoom } from '../data/zoom';
 import { fmt, plural, t } from '../i18n/fr';
@@ -26,9 +24,10 @@ import { type IconName, icon } from './icons';
 import { type MenuItem, showMenu } from './menu';
 import { openPalette } from './palette';
 import { openCompressDialog } from './compress';
+import { openExportCommentsDialog } from './export-comments';
+import { bindExternalLinks } from './links';
 import { buildOutline } from './outline';
 import { printDocument } from './print';
-import { downloadBytes } from './save';
 import { destroyWindow, isTauri, onCloseRequested, onFinderOpen, onQuitRequest, quitApp, takeStartupOpens, tauriHandleFromPath } from './tauri-files';
 import { PageList } from './pagelist';
 import { openCombineDialog, openSplitDialog } from './tools';
@@ -526,6 +525,7 @@ export class App {
   // ───────────────────────── événements globaux ─────────────────────────
 
   private bindGlobalEvents() {
+    bindExternalLinks();
     document.addEventListener('keydown', (e) => this.onKeyDown(e));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.sessions.forEach((x) => this.scheduleDraft(x, true));
@@ -1515,24 +1515,12 @@ export class App {
     };
   }
 
-  /** « Exporter les commentaires… » : un fichier Markdown groupé par page ; rien n'est créé s'il n'y a aucun commentaire. */
+  /** « Exporter les commentaires… » : Word ou Markdown, groupés par page ; rien n'est créé s'il n'y a aucun commentaire. */
   private async exportComments(): Promise<void> {
     const s = this.active;
     if (!s) return;
     if (isDirtyForm(s)) await this.editing.flushForm(s);
-    const md = commentsMarkdown(s.annots, {
-      title: fmt(t.annot.exportCommentsTitle, { name: s.name }),
-      page: (n) => fmt(t.annot.page, { n }),
-      kind: (a) => t.annot.kinds[a.kind],
-      reply: t.annot.exportCommentsReply,
-    });
-    if (!md) return void toast(t.annot.exportCommentsNone);
-    const name = `${sanitizeFileName(s.name.replace(/\.pdf$/i, ''))} - commentaires.md`;
-    try {
-      if (await downloadBytes(name, new TextEncoder().encode(md), 'text/markdown;charset=utf-8')) toast(fmt(t.annot.exportCommentsDone, { name }));
-    } catch (e) {
-      toast(fmt(t.annot.exportCommentsFailed, { detail: e instanceof Error ? e.message : String(e) }));
-    }
+    openExportCommentsDialog(s);
   }
 
   private commentsHost(s: Session) {
@@ -1568,12 +1556,21 @@ export class App {
     // Formulaire : savoir quand des champs sont remplis, et si le document en a
     s.formModified = false;
     s.hasForm = false;
-    (view.pdf.annotationStorage as unknown as { onSetModified: (() => void) | null }).onSetModified = () => {
+    const formChanged = () => {
       if (s.view !== view || s.formModified) return;
       s.formModified = true;
       this.refreshState(s);
       this.updateFormBanner(s);
     };
+    (view.pdf.annotationStorage as unknown as { onSetModified: (() => void) | null }).onSetModified = formChanged;
+    // pdf.js ne signale que la PREMIÈRE saisie : chaque frappe suivante doit aussi relancer la sauvegarde automatique
+    const typed = (e: Event) => {
+      if (s.view !== view || !(e.target as HTMLElement).closest?.('.annotationLayer')) return;
+      if (s.formModified) this.scheduleDraft(s);
+      else formChanged();
+    };
+    view.container.addEventListener('input', typed);
+    view.container.addEventListener('change', typed);
     void hasFormFields(view.pdf).then((has) => {
       if (s.view !== view) return;
       s.hasForm = has;
@@ -1648,13 +1645,16 @@ export class App {
   /** Sauvegarde automatique : 2 s après la dernière modification (et tout de suite quand la page est masquée). */
   private scheduleDraft(s: Session, now = false) {
     window.clearTimeout(s.draftTimer);
-    if (!s.history.dirty) {
+    if (!isDirty(s)) {
       void deleteDraft(s.draftId);
       return;
     }
     if (!loadSettings().autosave) return;
     // l'encre écrite à la main entre d'abord dans les octets (sans recharger l'affichage), puis la copie de secours est gardée
-    const write = () => void this.editing.bytesForDraft(s).then((bytes) => bytes && saveDraft(s.draftId, s.name, bytes));
+    // (la copie prend un instant : si le document a été enregistré ou fermé entre-temps, elle n'a plus lieu d'être)
+    const write = () => void this.editing.bytesForDraft(s).then((bytes) => {
+      if (bytes && isDirty(s) && this.sessions.includes(s)) return saveDraft(s.draftId, s.name, bytes);
+    });
     if (now) write();
     else s.draftTimer = window.setTimeout(write, 2000);
   }

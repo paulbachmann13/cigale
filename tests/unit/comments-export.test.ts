@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Annot } from '../../src/data/annotations';
-import { commentsMarkdown } from '../../src/data/comments-export';
+import { strFromU8, unzipSync } from 'fflate';
+import { commentsDocx, commentsMarkdown } from '../../src/data/comments-export';
 import { t } from '../../src/i18n/fr';
 
 const labels = {
@@ -105,5 +106,19 @@ describe('export des commentaires en Markdown', () => {
     seul.replyTo = seul.id;
     const md = commentsMarkdown([a, b, seul], labels);
     for (const mot of ['alpha', 'beta', 'gamma']) expect(md.split(mot)).toHaveLength(2);
+  });
+});
+
+describe('export des commentaires en Word', () => {
+  const xml = (annots: Annot[]) => strFromU8(unzipSync(commentsDocx(annots, labels))['word/document.xml']);
+  it('titre, pages, types en gras, réponses en retrait ; texte échappé et retours à la ligne gardés', () => {
+    const parent = annot({ kind: 'highlight', author: 'Marie', contents: 'a < b\n& c' });
+    const doc = xml([parent, annot({ replyTo: parent.id, contents: 'Oui' })]);
+    expect(doc).toContain('Commentaires — essai.pdf');
+    expect(doc).toContain('Page 1');
+    expect(doc).toContain('<w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Surlignage</w:t>');
+    expect(doc).toContain('— Marie : a &lt; b</w:t><w:br/><w:t xml:space="preserve">&amp; c');
+    expect(doc).toContain('<w:ind w:left="567"/>');
+    expect(doc.indexOf('Oui')).toBeGreaterThan(doc.indexOf('Surlignage'));
   });
 });

@@ -2,6 +2,19 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [1.10.1] — 2026-12-22
+
+### Corrigé
+- **« Effacer la liste » des récents n'efface plus que la liste.** Avant, ce bouton supprimait aussi les travaux non enregistrés, les versions précédentes et les signatures gardées par Cigale.
+- **Formulaires : ce que vous tapez est maintenant sauvegardé automatiquement**, comme le reste de votre travail. Après une fermeture imprévue, votre saisie est proposée dans « Reprendre ».
+- **Fichier modifié ailleurs** : si un autre logiciel a changé le fichier depuis que vous l'avez ouvert, Cigale vous prévient avant de l'enregistrer. Vous pouvez enregistrer une copie, le remplacer (la version remplacée est alors gardée) ou annuler.
+- **Liens web dans les applications Mac et Windows** : un clic montre l'adresse du lien, puis l'ouvre dans votre navigateur si vous acceptez.
+- **Documents protégés ou caviardés** : s'il reste à côté du fichier une ancienne copie « .bak » non protégée, Cigale propose de la supprimer.
+
+### Modifié
+- **Exporter les commentaires** crée maintenant un document Word. Le format Markdown (.md) reste proposé.
+- **Sécurité** : les mises à jour de Cigale sont mieux protégées, et plusieurs composants ont été mis à jour.
+
 ## [1.10.0] — 2026-12-07
 
 ### Ajouté

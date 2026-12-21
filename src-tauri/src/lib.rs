@@ -160,6 +160,8 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        // Liens web d'un PDF : ouverts par le navigateur du système, après accord (voir src/app/links.ts).
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         // Mises à jour automatiques (Releases GitHub signées) : vérification et installation depuis l'interface.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Opens::default())

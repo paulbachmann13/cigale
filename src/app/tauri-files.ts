@@ -83,6 +83,18 @@ export async function writeBackupCopy(path: string): Promise<boolean> {
   return true;
 }
 
+/** Une copie « .bak » existe-t-elle déjà à côté du fichier ? */
+export async function backupCopyExists(path: string): Promise<boolean> {
+  const { exists } = await import('@tauri-apps/plugin-fs');
+  return exists(backupPathFor(path));
+}
+
+/** Supprime la copie « .bak » (demandé par l'utilisateur : elle contient la version d'avant un caviardage ou une protection). */
+export async function removeBackupCopy(path: string): Promise<void> {
+  const { remove } = await import('@tauri-apps/plugin-fs');
+  await remove(backupPathFor(path));
+}
+
 const PDF_FILTER = [{ name: 'Documents PDF', extensions: ['pdf'] }];
 const IMAGE_FILTER = [{ name: 'PDF et images', extensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'] }];
 

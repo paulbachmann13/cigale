@@ -27,4 +27,4 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
 export const idbGet = <T>(key: string) => run<T | undefined>('readonly', (s) => s.get(key));
 export const idbSet = (key: string, value: unknown) => run('readwrite', (s) => s.put(value, key));
 export const idbDelete = (key: string) => run('readwrite', (s) => s.delete(key));
-export const idbClear = () => run('readwrite', (s) => s.clear());
+export const idbKeys = () => run<IDBValidKey[]>('readonly', (s) => s.getAllKeys());

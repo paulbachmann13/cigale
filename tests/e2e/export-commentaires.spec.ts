@@ -1,6 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 import { PDFDocument, PDFHexString, PDFName } from '@cantoo/pdf-lib';
 import { readFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 import { gotoHome, openPdf, waitFirstPage, withoutFilePickers } from './helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -30,6 +31,12 @@ const openCommented = async (page: Page, name = 'rapport.pdf') => {
   await expect(page.locator('.comment')).toHaveCount(3);
 };
 
+/** La boîte propose Word d'abord ; ici on choisit le Markdown. */
+const chooseMarkdown = async (page: Page) => {
+  await page.selectOption('#comments-format', 'md');
+  await page.click('#comments-go');
+};
+
 const expectMarkdown = async (download: import('@playwright/test').Download) => {
   // WebKit sous Linux remplace les espaces du nom proposé par des « _ »
   expect(download.suggestedFilename()).toMatch(/^rapport[ _]-[ _]commentaires\.md$/);
@@ -43,6 +50,7 @@ test('bouton du panneau Commentaires : fichier Markdown groupé par page', async
   await openCommented(page);
   const download = page.waitForEvent('download');
   await page.click('#comments-export');
+  await chooseMarkdown(page);
   await expectMarkdown(await download);
 });
 
@@ -51,6 +59,7 @@ test('menu Fichier et palette ⌘K proposent la même commande', async ({ page }
   let download = page.waitForEvent('download');
   await page.click('#file-menu');
   await page.locator('#file-menu-list [data-id="export-comments"]').click();
+  await chooseMarkdown(page);
   await expectMarkdown(await download);
 
   download = page.waitForEvent('download');
@@ -58,7 +67,19 @@ test('menu Fichier et palette ⌘K proposent la même commande', async ({ page }
   await page.locator('#palette-input').fill('exporter les comm');
   await expect(page.locator('#palette-list [role="option"]').first()).toHaveAttribute('id', 'palette-opt-export-comments');
   await page.keyboard.press('Enter');
+  await chooseMarkdown(page);
   await expectMarkdown(await download);
+});
+
+test('par défaut : un document Word', async ({ page }) => {
+  await openCommented(page);
+  await page.click('#comments-export');
+  const download = page.waitForEvent('download');
+  await page.click('#comments-go');
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/commentaires\.docx$/);
+  const doc = strFromU8(unzipSync(readFileSync((await file.path())!))['word/document.xml']);
+  for (const text of ['Page 1', 'Surlignage', 'Marie : À relire', 'Vérifier le chiffre', 'Page 2', 'Rectangle']) expect(doc).toContain(text);
 });
 
 test('aucun commentaire : message clair, aucun fichier créé', async ({ page }) => {

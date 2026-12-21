@@ -82,7 +82,7 @@
 - **Vraies annotations PDF** (Highlight, Underline, StrikeOut, Text + Popup, FreeText, Ink, Square, Circle, Line, Stamp) avec **flux d'apparence** : le rendu vient du fichier lui-même. Auteur (réglable), date, `NM` unique.
 - **Sélection** : déplacer (glisser), redimensionner (coins : rectangle, ellipse, zone de texte, tampon), couleur, épaisseur, taille du texte, double-clic pour modifier le texte, ⌫ pour supprimer.
 - **Panneau Commentaires** : liste par page (auteur, date, texte), filtre, aller au commentaire, modifier, **répondre** (fils de discussion, `IRT`), supprimer (les réponses partent avec le parent). Commentaires d'autres logiciels listés et marqués « Créé dans un autre logiciel ».
-- **Exporter les commentaires** (bouton du panneau Commentaires, Fichier, ⌘K) : fichier Markdown « <nom du PDF> - commentaires.md », groupé par page (`src/data/comments-export.ts`) ; pour chaque commentaire : type en français, auteur s'il existe, contenu s'il y en a, réponses en sous-liste. Aucun commentaire : message, aucun fichier. Limites : ni date, ni couleur, ni position ; le texte d'un dessin ou d'un tampon n'est pas extrait ; l'écriture manuscrite comptée comme « Dessin » ne détaille pas les traits.
+- **Exporter les commentaires** (bouton du panneau Commentaires, Fichier, ⌘K) : document Word (par défaut) ou Markdown, « <nom du PDF> - commentaires.docx / .md », groupé par page (`src/data/comments-export.ts`) ; pour chaque commentaire : type en français, auteur s'il existe, contenu s'il y en a, réponses en sous-liste. Aucun commentaire : message, aucun fichier. Limites : ni date, ni couleur, ni position ; le texte d'un dessin ou d'un tampon n'est pas extrait ; l'écriture manuscrite comptée comme « Dessin » ne détaille pas les traits.
 - Chaque ajout est une étape de l'historique (annuler / rétablir) ; le document n'est écrit sur le disque que par « Enregistrer ». Les commentaires suivent leurs pages quand on les réorganise.
 
 ### Combiner et diviser (étape 3)
@@ -122,7 +122,7 @@ Aucune requête réseau avec des données ; CSP stricte ; aucune télémétrie ;
 | Commentaires d'autres logiciels | Modifiables, mais si on change leur couleur ou leur forme, Cigale redessine leur apparence à sa façon | — |
 | États de révision | Pas de statut (accepté / refusé) ni de réponse à une réponse dans l'interface | Étape 5 |
 | Notes | Le texte s'affiche en bulle dans les autres lecteurs ; dans Cigale, au survol et dans le panneau | — |
-| Caviardage | Les pages caviardées deviennent des images (texte non sélectionnable, liens et commentaires perdus) ; le texte des AUTRES pages reste ; un .bak déjà présent à côté du fichier n'est pas supprimé par Cigale ; aucune comparaison avec le contenu « invisible » d'images scannées (OCR) | — |
+| Caviardage | Les pages caviardées deviennent des images (texte non sélectionnable, liens et commentaires perdus) ; le texte des AUTRES pages reste ; un .bak déjà présent à côté du fichier : Cigale propose de le supprimer après l'enregistrement (Mac et Windows) ; aucune comparaison avec le contenu « invisible » d'images scannées (OCR) | — |
 | Signature | Image seulement, pas de certificat ; les polices cursives dépendent de l'ordinateur | 1.x |
 | Filigrane / en-têtes | Police Helvetica, caractères hors Latin-1 remplacés par « ? » ; texte posé par-dessus le contenu (pas en dessous) | 1.x |
 | Recadrer | Réduit la zone visible sans supprimer le contenu (utiliser le caviardage pour supprimer) | — |
