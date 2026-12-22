@@ -20,11 +20,11 @@ import { Cancelled, ocrLayerOp, addAnnotationsOp, protectOp, unprotectOp, cropOp
 import type { CompressLevel, CompressResult } from '../pdf/compress-ops';
 import { type PageOp, PageOpError } from '../pdf/page-ops';
 import { addBackup } from '../storage/backups';
-import { askPassword, confirmDialog, askNumber, showMessage } from './dialogs';
+import { askChangedOnDisk, askPassword, confirmDialog, askNumber, showMessage } from './dialogs';
 import { toast } from './dom';
 import { collectFormValues } from './forms';
 import { loadSettings } from './settings';
-import { backupPathFor, baseName, pathOfHandle, writeBackupCopy } from './tauri-files';
+import { backupCopyExists, backupPathFor, baseName, pathOfHandle, removeBackupCopy, writeBackupCopy } from './tauri-files';
 import { pickOnePdf } from './files';
 import { downloadBytes, ensureWritable, pickSaveHandle, withPdfExtension, writeVerified } from './save';
 import type { Session } from './session';
@@ -373,7 +373,19 @@ export class Editing {
 
   /** Les octets à garder comme copie de secours : l'encre est d'abord écrite dedans. `null` si ce n'est pas possible maintenant. */
   bytesForDraft(s: Session): Promise<Uint8Array | null> {
-    return this.serial(async () => ((await this.syncInkInner(s)) ? s.history.current : null));
+    return this.serial(async () => {
+      if (!(await this.syncInkInner(s))) return null;
+      if (!s.formModified) return s.history.current;
+      // Saisie de formulaire pas encore validée : écrite dans la copie de secours seulement. Le document, l'historique et
+      // l'affichage ne bougent pas (recharger la vue ferait perdre le curseur pendant la frappe).
+      try {
+        const values = await collectFormValues(s.view.pdf);
+        if (values.length === 0) return s.history.current;
+        return (await fillFormOp(s.history.current, values, s.password, s.view.pageCount).promise).bytes;
+      } catch {
+        return s.history.current; // champ illisible : on garde au moins le reste du travail
+      }
+    });
   }
 
   /** Fichier dont l'encre n'est pas dans son calque : on la range (une réécriture), puis la vue est rechargée. */
@@ -542,9 +554,9 @@ export class Editing {
     return this.writeTo(s, s.handle, false);
   }
 
-  async saveAs(s: Session): Promise<boolean> {
+  async saveAs(s: Session, name = s.name): Promise<boolean> {
     if (!(await this.flushForm(s))) return false;
-    const suggested = withPdfExtension(s.name);
+    const suggested = withPdfExtension(name);
     let handle: FileSystemFileHandle | null | undefined;
     try {
       handle = await pickSaveHandle(suggested);
@@ -570,17 +582,30 @@ export class Editing {
     this.host.setStatus(t.status.saving);
     try {
       if (!(await ensureWritable(handle))) throw new Error(t.save.permission);
+      // Le fichier a-t-il changé depuis qu'on l'a lu (autre logiciel, synchronisation) ? On ne l'écrase pas en silence.
+      let previous = s.diskBytes;
+      if (!isNewFile && s.diskBytes) {
+        const onDisk = await readBytes(handle);
+        if (onDisk && !sameBytes(onDisk, s.diskBytes) && !sameBytes(onDisk, bytes)) {
+          const answer = await askChangedOnDisk(s.name);
+          if (answer !== 'replace') {
+            this.host.refresh(s);
+            return answer === 'saveAs' ? this.saveAs(s, copyName(s.name)) : false;
+          }
+          previous = onDisk; // c'est cette version-là qu'on remplace, donc elle qu'on garde
+        }
+      }
       // On garde l'ancienne version avant d'écraser (sauf si on écrit dans un nouveau fichier).
       let backedUp = false;
-      if (!s.noBackup && !isNewFile && loadSettings().keepVersions && s.diskBytes && !sameBytes(s.diskBytes, bytes)) {
-        await addBackup(s.name, s.diskBytes).then(() => (backedUp = true)).catch(() => undefined);
+      if (!s.noBackup && !isNewFile && loadSettings().keepVersions && previous && !sameBytes(previous, bytes)) {
+        await addBackup(s.name, previous).then(() => (backedUp = true)).catch(() => undefined);
       }
       // Application Mac : vraie copie « nom.pdf.bak » à côté du fichier, avant de le remplacer.
       const path = pathOfHandle(handle);
       let bak = '';
       let bakFailed = false;
       // « Enregistrer sous » vers un fichier qui existe déjà le remplace aussi : même copie .bak
-      if (!s.noBackup && path && (isNewFile || (s.diskBytes && !sameBytes(s.diskBytes, bytes)))) {
+      if (!s.noBackup && path && (isNewFile || (previous && !sameBytes(previous, bytes)))) {
         try {
           if (await writeBackupCopy(path)) bak = baseName(backupPathFor(path));
         } catch {
@@ -597,12 +622,43 @@ export class Editing {
       this.host.refresh(s);
       this.host.rememberOpened(s);
       toast(fmt(t.save.done, { name: s.name }) + (bak ? ` ${fmt(t.save.bakNote, { bak })}` : bakFailed ? ` ${t.save.bakFailed}` : backedUp ? ` ${t.save.backupNote}` : ''));
+      if (s.noBackup && path && s.bakKept !== path && !(await offerBackupRemoval(path))) s.bakKept = path; // refusé : on ne redemande pas à chaque ⌘S
       return true;
     } catch (err) {
       this.host.refresh(s);
       await showMessage(t.editErrors.title, fmt(t.save.failed, { name: isNewFile ? handle.name : s.name, detail: describe(err) }));
       return false;
     }
+  }
+}
+
+/** Contenu actuel du fichier ; null s'il n'est plus lisible (déplacé, supprimé) : l'enregistrement suit alors son cours. */
+async function readBytes(handle: FileSystemFileHandle): Promise<Uint8Array | null> {
+  try {
+    return new Uint8Array(await (await handle.getFile()).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/** « rapport.pdf » → « rapport (copie).pdf ». */
+const copyName = (name: string): string => fmt(t.save.copyName, { name: name.replace(/\.pdf$/i, '') });
+
+/**
+ * Document caviardé ou protégé : une copie « .bak » plus ancienne, restée à côté du fichier, contient encore l'original.
+ * Cigale propose de la supprimer (jamais sans demander). Faux si la copie est restée.
+ */
+async function offerBackupRemoval(path: string): Promise<boolean> {
+  try {
+    if (!(await backupCopyExists(path))) return true;
+    const bak = baseName(backupPathFor(path));
+    if (!(await confirmDialog(t.save.oldBakTitle, fmt(t.save.oldBakMessage, { bak }), t.save.oldBakDelete, t.save.oldBakKeep))) return false;
+    await removeBackupCopy(path);
+    toast(fmt(t.save.oldBakDeleted, { bak }));
+    return true;
+  } catch (err) {
+    await showMessage(t.save.oldBakTitle, fmt(t.save.oldBakFailed, { detail: describe(err) }));
+    return false;
   }
 }
 

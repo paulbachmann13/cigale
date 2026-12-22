@@ -73,6 +73,34 @@ test('récents : un fichier ouvert apparaît sur l’accueil', async ({ page }) 
   await expect(page.locator('#no-recents')).toBeVisible();
 });
 
+test('« Effacer la liste » ne touche ni aux brouillons, ni aux versions précédentes, ni aux signatures', async ({ page }) => {
+  await openPdf(page, 'simple-3p.pdf');
+  await waitFirstPage(page);
+  const keys = ['draft:a', 'drafts-index', 'backup:b', 'backups-index', 'sig:c', 'signatures-index'];
+  const store = (put: string[]) =>
+    page.evaluate(
+      (put) =>
+        new Promise<string[]>((resolve, reject) => {
+          const req = indexedDB.open('cigale', 1);
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const tx = req.result.transaction('kv', 'readwrite');
+            const kv = tx.objectStore('kv');
+            for (const k of put) kv.put(k.endsWith('index') ? [] : 'x', k);
+            const all = kv.getAllKeys();
+            tx.oncomplete = () => (req.result.close(), resolve(all.result.map(String)));
+          };
+        }),
+      put,
+    );
+  await store([...keys, 'handle:rapport.pdf:10']);
+  await page.click('#tab-home');
+  await page.click('#clear-recents');
+  await expect(page.locator('#no-recents')).toBeVisible();
+  await expect.poll(() => store([])).not.toContain('handle:rapport.pdf:10');
+  expect(await store([])).toEqual(expect.arrayContaining(keys));
+});
+
 test('paramètres et nouveautés', async ({ page }) => {
   await page.click('#home-news');
   await expect(page.locator('#dialog-news')).toContainText(version);

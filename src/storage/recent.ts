@@ -1,6 +1,6 @@
 import { type RecentEntry, addRecent, parseRecents, removeRecent } from '../data/recent';
 import { pathOfHandle, tauriHandleFromPath } from '../app/tauri-files';
-import { idbClear, idbDelete, idbGet, idbSet } from './idb';
+import { idbDelete, idbGet, idbKeys, idbSet } from './idb';
 
 const KEY = 'cigale-recents';
 
@@ -40,9 +40,12 @@ export async function forgetRecent(id: string): Promise<void> {
   await idbDelete(`handle:${id}`).catch(() => undefined);
 }
 
+/** Vide la liste des récents, et RIEN d'autre : le même magasin garde les brouillons, les versions précédentes et les signatures. */
 export async function clearRecents(): Promise<void> {
   save([]);
-  await idbClear().catch(() => undefined);
+  for (const key of await idbKeys().catch(() => [])) {
+    if (typeof key === 'string' && key.startsWith('handle:')) await idbDelete(key).catch(() => undefined);
+  }
 }
 
 export async function recentHandle(id: string): Promise<FileSystemFileHandle | undefined> {

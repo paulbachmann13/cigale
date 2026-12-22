@@ -2,6 +2,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PDFLinkService } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import { t } from '../i18n/fr';
 import { h } from './dom';
+import { openExternal } from './links';
 
 interface OutlineNode {
   title: string;
@@ -40,7 +41,7 @@ export async function buildOutline(pdf: PDFDocumentProxy, linkService: PDFLinkSe
   };
   const go = (node: OutlineNode) => {
     if (node.dest) void linkService.goToDestination(node.dest as string | unknown[]);
-    else if (node.url) window.open(node.url, '_blank', 'noopener,noreferrer');
+    else if (node.url) void openExternal(node.url);
   };
   root.append(render(outline, 0));
   return root;
