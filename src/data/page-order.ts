@@ -48,3 +48,8 @@ export function consecutiveRuns(selected: number[]): number[][] {
   }
   return runs;
 }
+
+/** Une page sur deux (indices à partir de 0) : les pages paires (2, 4, 6…) ou impaires (1, 3, 5…) telles qu'elles sont numérotées. */
+export function alternatePages(count: number, which: 'even' | 'odd'): number[] {
+  return Array.from({ length: count }, (_, i) => i).filter((i) => i % 2 === (which === 'even' ? 1 : 0));
+}

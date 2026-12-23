@@ -132,6 +132,12 @@ export class Editing {
     });
   }
 
+  /** Supprime des pages précises (sans passer par la sélection des miniatures) ; il en reste toujours au moins une. */
+  async removePages(s: Session, pages: number[]): Promise<boolean> {
+    if (!pages.length || pages.length >= s.view.pageCount) return false;
+    return this.run(s, { op: 'delete', pages }, 'delete');
+  }
+
   duplicate(s: Session): Promise<boolean> {
     return this.withTarget(s, (pages) => this.run(s, { op: 'duplicate', pages }, 'duplicate'));
   }

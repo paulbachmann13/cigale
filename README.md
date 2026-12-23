@@ -10,7 +10,7 @@ Site : https://paulbachmann13.github.io/cigale/ — même philosophie que [Grill
 - **Lire** : onglets, miniatures, signets, zoom, recherche, PDF protégés par mot de passe.
 - **Organiser** : pivoter, supprimer, dupliquer, déplacer, extraire, **insérer des pages** (papier uni, ligné, quadrillé, Seyès…, copie d'une page, pages d'un autre PDF), annuler / rétablir, enregistrement sûr (version précédente gardée, copie `.bak` dans l'application).
 - **Assembler** : combiner des PDF et des images, diviser (plages, tous les N, signets, `.zip`), extraire une zone d'une page en nouveau PDF.
-- **Écrire à la main** (bouton « Stylet ») : stylo, plume à pression (Apple Pencil), surligneur, gomme, formes parfaites en maintenant le stylet, règle, lasso ; **carnets** (nouveau document sur papier uni, ligné, quadrillé, pointillé, Seyès, Cornell, musique, millimétré ou liste à cocher) ; images collées ou ajoutées.
+- **Écrire à la main** (bouton « Stylet ») : stylo, plume à pression (Apple Pencil), surligneur, gomme, formes parfaites en maintenant le stylet, règle graduée avec angle, choix libre des couleurs, lasso ; **carnets** (nouveau document sur papier uni, ligné, quadrillé, pointillé, Seyès, Cornell, musique, millimétré ou liste à cocher) ; images collées ou ajoutées.
 - **Commenter et remplir** : surlignage, notes, zones de texte, formes, tampons, signature, formulaires, panneau Commentaires avec réponses.
 - **Protéger et nettoyer** : mot de passe, **caviardage réel** (le texte disparaît vraiment du fichier), filigrane, en-têtes et pieds de page, recadrage, reconnaissance de texte (OCR) locale, export en images.
 

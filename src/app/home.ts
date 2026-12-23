@@ -13,7 +13,7 @@ import { isTauri } from './tauri-files';
 import { type IconName, icon } from './icons';
 import { type DefaultZoom, type ThemeChoice, loadSettings, saveSettings } from './settings';
 
-export type DocToolId = 'split' | 'crop' | 'watermark' | 'headerfooter' | 'protect' | 'unprotect' | 'redact' | 'ocr' | 'exportimages' | 'exporttext' | 'compare' | 'region' | 'compress';
+export type DocToolId = 'split' | 'crop' | 'watermark' | 'headerfooter' | 'protect' | 'unprotect' | 'redact' | 'ocr' | 'exportimages' | 'exporttext' | 'compare' | 'region' | 'compress' | 'alternate';
 
 const TOOL_TILES: Record<DocToolId, IconName> = {
   split: 'split',
@@ -29,6 +29,7 @@ const TOOL_TILES: Record<DocToolId, IconName> = {
   compare: 'duplicate',
   region: 'region',
   compress: 'image',
+  alternate: 'trash',
 };
 
 /** Écran d'accueil (même disposition que Grillon) : colonne colorée à gauche, tuiles d'actions et récents à droite. */

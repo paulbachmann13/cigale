@@ -3,12 +3,14 @@
  * Rien n'est écrit ici : chaque geste aboutit à un appel de l'hôte (App/Editing) qui modifie le PDF réel.
  */
 import { type Annot, type AnnotDraft, type AnnotPatch, type Pt, type Rect, type Rgb, mergeLines, normalizeRect, resize, rgbToCss, translate, unionRect } from '../data/annotations';
-import { t } from '../i18n/fr';
+import { fmt, t } from '../i18n/fr';
 import type { DocView } from '../pdf/viewer';
-import { type Shape, densify, eraseOutline, eraseTouched, insideFraction, lassoSelects, magnetAngle, nearestRulerEdge, projectOnSegment, recognizeShape, rulerEdges } from '../data/shapes';
+import { type Shape, constrainDrag, densify, eraseOutline, eraseTouched, insideFraction, lassoSelects, magnetAngle, nearestRulerEdge, projectOnSegment, recognizeShape, rulerEdges } from '../data/shapes';
 import { type InkStroke, type PenKind, PENS, boxesMeet, eraseFromStroke, inkOutline, moveStroke, newStrokeId, smoothOutline, strokeBox, strokeOutline } from '../data/ink';
 import type { InkAction } from '../data/ink-model';
+import { PT_PER_MM, RULER_INSET, formatCm, formatDegrees, rulerDegrees, rulerFlipped, rulerMarks, rulerRotation } from '../data/ruler';
 import { h } from './dom';
+import { showMenu } from './menu';
 import { loadSettings } from './settings';
 import type { InkStore } from './ink-store';
 
@@ -125,6 +127,7 @@ export class Annotator {
 
   constructor(private view: DocView, private host: AnnotHost, private ink: InkStore) {
     view.eventBus.on('pagerendered', this.onPageRendered);
+    view.eventBus.on('scalechanging', this.placeRuler); // les graduations suivent le zoom
     // sur le document : la sélection peut se terminer hors de la zone de lecture
     document.addEventListener('mouseup', this.onMouseUp);
   }
@@ -138,6 +141,7 @@ export class Annotator {
     this.closeEditor();
     document.removeEventListener('mouseup', this.onMouseUp);
     this.view.eventBus.off('pagerendered', this.onPageRendered);
+    this.view.eventBus.off('scalechanging', this.placeRuler);
     this.layers.forEach((l) => l.remove());
     this.layers.clear();
   }
@@ -340,18 +344,38 @@ export class Annotator {
         else if (tool === 'line' || tool === 'arrow') el('line', { ...common, x1, y1, x2, y2 });
         else if (tool === 'freetext') el('rect', { stroke: color, 'stroke-width': 1, 'stroke-dasharray': '4 3', fill: 'none', x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) });
       };
+      // Ctrl, Maj ou ⌘ enfoncé : carré, cercle, ligne droite à 0/45/90°. On peut appuyer ou relâcher en cours de tracé.
+      const shaped = tool === 'rect' || tool === 'ellipse' ? 'box' : tool === 'line' || tool === 'arrow' ? 'segment' : null;
+      let last = start;
+      const endAt = (p: [number, number], mods: MouseEvent | KeyboardEvent): [number, number] => (shaped && (mods.ctrlKey || mods.shiftKey || mods.metaKey) ? constrainDrag(shaped, start, p) : p);
       const move = (ev: PointerEvent) => {
-        const p = this.local(layer, ev);
-        draw(p);
+        last = this.local(layer, ev);
+        draw(endAt(last, ev));
       };
-      const up = (ev: PointerEvent) => {
+      const key = (ev: KeyboardEvent) => draw(endAt(last, ev));
+      const noMenu = (ev: Event) => ev.preventDefault(); // sur Mac, Ctrl + clic ouvrirait le menu contextuel
+      const stop = () => {
         layer.removeEventListener('pointermove', move);
         layer.removeEventListener('pointerup', up);
+        layer.removeEventListener('pointercancel', cancel);
+        window.removeEventListener('keydown', key);
+        window.removeEventListener('keyup', key);
+        window.setTimeout(() => layer.removeEventListener('contextmenu', noMenu));
         svg.remove();
-        this.finishShape(tool, n, vp, start, this.local(layer, ev), points, ev);
       };
+      const up = (ev: PointerEvent) => {
+        stop();
+        this.finishShape(tool, n, vp, start, endAt(this.local(layer, ev), ev), points, ev);
+      };
+      const cancel = () => stop();
       layer.addEventListener('pointermove', move);
       layer.addEventListener('pointerup', up);
+      layer.addEventListener('pointercancel', cancel);
+      if (shaped) {
+        window.addEventListener('keydown', key);
+        window.addEventListener('keyup', key);
+        layer.addEventListener('contextmenu', noMenu);
+      }
     });
   }
 
@@ -590,7 +614,10 @@ export class Annotator {
   // ───────────── règle ─────────────
 
   private rulerEl: HTMLElement | null = null;
-  static readonly RULER_THICKNESS = 44;
+  private rulerInfo: HTMLElement | null = null;
+  /** Ce qui est déjà dessiné sur la règle : on ne refait les graduations que si l'échelle ou le sens change. */
+  private rulerDrawn = '';
+  static readonly RULER_THICKNESS = 60;
 
   /** La règle est visible quand elle est allumée ET qu'on écrit au stylo. */
   syncRuler() {
@@ -605,60 +632,80 @@ export class Annotator {
     const r = this.ink.ruler;
     const box = root.getBoundingClientRect();
     if (!r.length) {
-      r.length = Math.max(240, Math.min(640, box.width - 60));
+      r.length = Math.max(240, Math.min(760, box.width - 60));
       r.cx = box.width / 2;
       r.cy = box.height / 2;
     }
     if (!this.rulerEl || !root.contains(this.rulerEl)) {
-      const el = h('div', { class: 'ink-ruler', 'aria-label': t.annot.ruler });
-      const grip = h('div', { class: 'ruler-grip', title: t.annot.rulerMove });
+      const info = h('span', { class: 'ruler-info' });
+      const grip = h('div', { class: 'ruler-grip', role: 'button', tabindex: '0' }, info);
       const rot = h('div', { class: 'ruler-rot', title: t.annot.rulerRotate });
-      el.append(grip, rot);
+      const el = h('div', { class: 'ink-ruler', 'aria-label': t.annot.ruler }, grip, rot);
       root.append(el);
       this.rulerEl = el;
-      grip.addEventListener('pointerdown', (e) => {
+      this.rulerInfo = info;
+      this.rulerDrawn = '';
+      const drag = (handle: HTMLElement, onMove: (ev: PointerEvent) => void, onTap?: () => void) =>
+        handle.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          capture(handle, e.pointerId);
+          let moved = false;
+          const move = (ev: PointerEvent) => {
+            if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return; // un simple toucher tremble un peu
+            moved = true;
+            onMove(ev);
+            this.placeRuler();
+          };
+          const end = (ev: PointerEvent) => {
+            handle.removeEventListener('pointermove', move);
+            handle.removeEventListener('pointerup', end);
+            handle.removeEventListener('pointercancel', end);
+            if (!moved && ev.type === 'pointerup') onTap?.();
+          };
+          handle.addEventListener('pointermove', move);
+          handle.addEventListener('pointerup', end);
+          handle.addEventListener('pointercancel', end);
+          grab = [e.clientX - r.cx, e.clientY - r.cy];
+        });
+      let grab: Pt = [0, 0];
+      const chooseAngle = () => {
+        const b = grip.getBoundingClientRect();
+        showMenu(
+          [0, 30, 45, 60, 90, 120, 135, 150].map((d) => ({
+            id: `ruler-${d}`,
+            label: formatDegrees(d),
+            run: () => {
+              r.angle = rulerRotation(d);
+              this.placeRuler();
+            },
+          })),
+          { x: b.left, y: b.bottom + 6 },
+        );
+      };
+      drag(
+        grip,
+        (ev) => {
+          r.cx = ev.clientX - grab[0];
+          r.cy = ev.clientY - grab[1];
+        },
+        chooseAngle,
+      );
+      grip.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
-        capture(grip, e.pointerId);
-        let x = e.clientX;
-        let y = e.clientY;
-        const move = (ev: PointerEvent) => {
-          r.cx += ev.clientX - x;
-          r.cy += ev.clientY - y;
-          x = ev.clientX;
-          y = ev.clientY;
-          this.placeRuler();
-        };
-        const end = () => {
-          grip.removeEventListener('pointermove', move);
-          grip.removeEventListener('pointerup', end);
-          grip.removeEventListener('pointercancel', end);
-        };
-        grip.addEventListener('pointermove', move);
-        grip.addEventListener('pointerup', end);
-        grip.addEventListener('pointercancel', end);
+        chooseAngle();
       });
-      rot.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        capture(rot, e.pointerId);
-        const move = (ev: PointerEvent) => {
-          const b = root.getBoundingClientRect();
-          r.angle = magnetAngle(Math.atan2(ev.clientY - (b.top + r.cy), ev.clientX - (b.left + r.cx)));
-          this.placeRuler();
-        };
-        const end = () => {
-          rot.removeEventListener('pointermove', move);
-          rot.removeEventListener('pointerup', end);
-          rot.removeEventListener('pointercancel', end);
-        };
-        rot.addEventListener('pointermove', move);
-        rot.addEventListener('pointerup', end);
-        rot.addEventListener('pointercancel', end);
+      drag(rot, (ev) => {
+        const b = root.getBoundingClientRect();
+        const deg = (Math.atan2(ev.clientY - (b.top + r.cy), ev.clientX - (b.left + r.cx)) * 180) / Math.PI;
+        // par demi-degré, avec un léger aimant sur les multiples de 15° (44° et 46° restent accessibles)
+        r.angle = magnetAngle(((Math.round(deg * 2) / 2) * Math.PI) / 180, 0.9);
       });
     }
     this.placeRuler();
   }
 
-  private placeRuler() {
+  private placeRuler = () => {
     const el = this.rulerEl;
     if (!el) return;
     const r = this.ink.ruler;
@@ -669,6 +716,60 @@ export class Annotator {
       top: `${r.cy - Annotator.RULER_THICKNESS / 2}px`,
       transform: `rotate(${r.angle}rad)`,
     });
+    this.drawRulerMarks();
+    this.showRulerInfo();
+  };
+
+  /** Pixels d'écran pour 1 mm de papier, au zoom actuel. */
+  private pxPerMm(): number {
+    return (this.pageView(this.view.page)?.viewport.scale ?? 0) * PT_PER_MM;
+  }
+
+  /** Graduations en vraies dimensions du papier (cm et mm) sur les deux bords ; elles suivent le zoom. */
+  private drawRulerMarks() {
+    const el = this.rulerEl;
+    if (!el) return;
+    const { length, angle } = this.ink.ruler;
+    const flip = rulerFlipped(angle);
+    const k = this.pxPerMm();
+    const key = `${length}|${k}|${flip}`;
+    el.classList.toggle('flipped', flip);
+    if (key === this.rulerDrawn) return;
+    this.rulerDrawn = key;
+    const T = Annotator.RULER_THICKNESS;
+    const make = (name: string, attrs: Record<string, string | number>, text?: string) => {
+      const x = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [a, v] of Object.entries(attrs)) x.setAttribute(a, String(v));
+      if (text !== undefined) x.textContent = text;
+      return x;
+    };
+    const svg = make('svg', { class: 'ruler-marks', width: length, height: T, 'aria-hidden': 'true' });
+    const size = { mm: 5, half: 8, cm: 11 };
+    let d = '';
+    const text = (x: number, y: number, s: string) => svg.append(make('text', { x, y, ...(flip ? { transform: `rotate(180 ${x} ${y})` } : {}) }, s));
+    const marks = rulerMarks(length, k);
+    for (const m of marks) {
+      const x = m.x.toFixed(2);
+      d += `M${x} 0V${size[m.kind]}M${x} ${T}V${T - size[m.kind]}`;
+      if (m.label === undefined) continue;
+      text(m.x, 16, m.label);
+      text(m.x, T - 16, m.label);
+    }
+    svg.prepend(make('path', { d }));
+    if (marks.length) text(RULER_INSET + 4, T / 2, t.annot.rulerUnit);
+    el.querySelector('.ruler-marks')?.remove();
+    el.prepend(svg);
+  }
+
+  /** Au centre de la règle : son angle ou, pendant un tracé, la longueur du trait. */
+  private showRulerInfo(lengthPx?: number) {
+    if (!this.rulerInfo) return;
+    const angle = formatDegrees(rulerDegrees(this.ink.ruler.angle));
+    const k = this.pxPerMm();
+    this.rulerInfo.textContent = lengthPx !== undefined && k > 0 ? formatCm(lengthPx / k) : angle;
+    const grip = this.rulerInfo.parentElement!;
+    grip.title = fmt(t.annot.rulerAngle, { angle });
+    grip.setAttribute('aria-label', grip.title);
   }
 
   /** Bord de la règle (en coordonnées de l'écran) le plus proche du stylet, s'il en est à moins de 22 px. */
@@ -879,8 +980,11 @@ export class Annotator {
     };
     // Règle : un trait qui commence près de son bord devient une droite le long de ce bord.
     const edge = this.tool === 'ink' ? this.rulerEdgeAt(e.clientX, e.clientY) : null;
+    let ruledFrom: Pt | null = null;
     const ruled = (ev: PointerEvent): Pt => {
       const q = projectOnSegment([ev.clientX, ev.clientY], edge![0], edge![1]);
+      ruledFrom ??= q;
+      this.showRulerInfo(Math.hypot(q[0] - ruledFrom[0], q[1] - ruledFrom[1]));
       return toPdfXY(q[0], q[1]);
     };
     if (edge) {
@@ -946,6 +1050,7 @@ export class Annotator {
       if (!cancelled && edge) live.points = [live.points[0], ruled(ev)];
       else if (!cancelled && !snapped) add(ev);
       else if (!cancelled && snapped && (snapped as Shape).kind === 'line') live.points = [live.points[0], toPdf(ev)];
+      if (edge) this.showRulerInfo(); // l'angle revient à la place de la longueur
       this.live = null;
       if (!cancelled && live.points.length > 0) {
         const stroke: InkStroke = { id: newStrokeId(), page: n - 1, points: live.points, ...(usesPressure ? { pressures: live.pressures } : {}), color: [...this.style.color] as Rgb, width: this.style.width, pen: this.style.pen };

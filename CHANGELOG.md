@@ -2,6 +2,19 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [1.11.0] — 2026-12-23
+
+### Ajouté
+- **Règle graduée** : centimètres et millimètres aux vraies dimensions de la page, qui suivent le zoom. Pratique pour placer des points dans un repère.
+- **Angle de la règle** : il est affiché au milieu. Touchez-le pour choisir 0°, 30°, 45°, 60°, 90°… La longueur du trait s'affiche pendant que vous tracez.
+- **Choisir exactement sa couleur** : le rond arc-en-ciel ouvre un nuancier (nuance, teinte, code couleur), et vos dernières couleurs sont gardées. Il est dans la barre d'écriture et dans la barre « Commenter ».
+
+- **Supprimer une page sur deux** (menu Outils, accueil ou ⌘K) : les pages paires ou impaires, avec annulation possible. Pratique pour les dos blancs d’un scan.
+- **Formes parfaites** : avec Ctrl (ou Maj, ⌘ sur Mac) enfoncé, on trace un carré, un cercle, ou une ligne et une flèche à 0°, 45° ou 90°.
+
+### Modifié
+- La règle se tourne par demi-degré, avec un léger aimant tous les 15°.
+
 ## [1.10.1] — 2026-12-22
 
 ### Corrigé

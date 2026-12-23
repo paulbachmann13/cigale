@@ -36,6 +36,8 @@ export interface Settings {
   fingerWrites: boolean;
   /** Stylos favoris (type, couleur, épaisseur), 6 au plus. */
   penFavorites: PenFavorite[];
+  /** Dernières couleurs choisies dans le nuancier, la plus récente d'abord. */
+  recentColors: [number, number, number][];
 }
 
 const KEY = 'cigale-settings';
@@ -43,7 +45,7 @@ const DEFAULTS: Settings = { theme: 'auto', defaultZoom: 'page-width', keepVersi
   { pen: 'pen', color: [0.1, 0.1, 0.15], width: 1.5 },
   { pen: 'fountain', color: [0.1, 0.25, 0.6], width: 2.5 },
   { pen: 'highlighter', color: [1, 0.9, 0.1], width: 14 },
-] };
+], recentColors: [] };
 
 export function loadSettings(): Settings {
   try {

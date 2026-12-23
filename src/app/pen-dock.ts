@@ -7,6 +7,7 @@ import { COLORS, type Rgb, rgbToCss } from '../data/annotations';
 import { type PenKind, PENS } from '../data/ink';
 import { t } from '../i18n/fr';
 import type { Tool } from './annotator';
+import { openColorPicker, syncCustomButton } from './color-picker';
 import { h } from './dom';
 import { icon } from './icons';
 import { type DockPlace, loadSettings, saveSettings } from './settings';
@@ -50,6 +51,7 @@ export class PenDock {
   private penButtons = new Map<PenKind, HTMLButtonElement>();
   private toolButtons = new Map<string, HTMLButtonElement>();
   private colorButtons: HTMLButtonElement[] = [];
+  private customColor!: HTMLButtonElement;
   private widthBox = h('span', { class: 'dock-widths' });
   private rulerBtn: HTMLButtonElement;
   private undoBtn: HTMLButtonElement;
@@ -86,6 +88,8 @@ export class PenDock {
       this.colorButtons.push(b);
       colors.append(b);
     }
+    this.customColor = h('button', { type: 'button', class: 'dock-color custom-color', id: 'dock-color-custom', title: t.color.other, 'aria-label': t.color.other, 'aria-haspopup': 'dialog', onclick: () => openColorPicker(this.customColor, host.state().color, (c) => host.setColor(c)) });
+    colors.append(this.customColor);
     this.favBtn = btn('dock-fav', t.annot.favAdd, icon('star', 18), () => host.openFavorites(this.favBtn));
     this.undoBtn = btn('dock-undo', t.dock.undo, icon('undo', 18), () => host.undo());
     this.redoBtn = btn('dock-redo', t.dock.redo, icon('redo', 18), () => host.redo());
@@ -136,6 +140,8 @@ export class PenDock {
       b.classList.toggle('on', COLORS[i].rgb.every((c, k) => Math.abs(c - s.color[k]) < 0.01));
       b.disabled = !showStyle;
     });
+    syncCustomButton(this.customColor, s.color);
+    this.customColor.disabled = !showStyle;
     if (this.widthsFor !== s.pen) {
       this.widthsFor = s.pen;
       const widths = PENS[s.pen].widths;
