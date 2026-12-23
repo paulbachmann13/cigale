@@ -5,7 +5,7 @@
 import { type Annot, type AnnotDraft, type AnnotPatch, type Pt, type Rect, type Rgb, mergeLines, normalizeRect, resize, rgbToCss, translate, unionRect } from '../data/annotations';
 import { fmt, t } from '../i18n/fr';
 import type { DocView } from '../pdf/viewer';
-import { type Shape, densify, eraseOutline, eraseTouched, insideFraction, lassoSelects, magnetAngle, nearestRulerEdge, projectOnSegment, recognizeShape, rulerEdges } from '../data/shapes';
+import { type Shape, constrainDrag, densify, eraseOutline, eraseTouched, insideFraction, lassoSelects, magnetAngle, nearestRulerEdge, projectOnSegment, recognizeShape, rulerEdges } from '../data/shapes';
 import { type InkStroke, type PenKind, PENS, boxesMeet, eraseFromStroke, inkOutline, moveStroke, newStrokeId, smoothOutline, strokeBox, strokeOutline } from '../data/ink';
 import type { InkAction } from '../data/ink-model';
 import { PT_PER_MM, RULER_INSET, formatCm, formatDegrees, rulerDegrees, rulerFlipped, rulerMarks, rulerRotation } from '../data/ruler';
@@ -344,18 +344,38 @@ export class Annotator {
         else if (tool === 'line' || tool === 'arrow') el('line', { ...common, x1, y1, x2, y2 });
         else if (tool === 'freetext') el('rect', { stroke: color, 'stroke-width': 1, 'stroke-dasharray': '4 3', fill: 'none', x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) });
       };
+      // Ctrl, Maj ou ⌘ enfoncé : carré, cercle, ligne droite à 0/45/90°. On peut appuyer ou relâcher en cours de tracé.
+      const shaped = tool === 'rect' || tool === 'ellipse' ? 'box' : tool === 'line' || tool === 'arrow' ? 'segment' : null;
+      let last = start;
+      const endAt = (p: [number, number], mods: MouseEvent | KeyboardEvent): [number, number] => (shaped && (mods.ctrlKey || mods.shiftKey || mods.metaKey) ? constrainDrag(shaped, start, p) : p);
       const move = (ev: PointerEvent) => {
-        const p = this.local(layer, ev);
-        draw(p);
+        last = this.local(layer, ev);
+        draw(endAt(last, ev));
       };
-      const up = (ev: PointerEvent) => {
+      const key = (ev: KeyboardEvent) => draw(endAt(last, ev));
+      const noMenu = (ev: Event) => ev.preventDefault(); // sur Mac, Ctrl + clic ouvrirait le menu contextuel
+      const stop = () => {
         layer.removeEventListener('pointermove', move);
         layer.removeEventListener('pointerup', up);
+        layer.removeEventListener('pointercancel', cancel);
+        window.removeEventListener('keydown', key);
+        window.removeEventListener('keyup', key);
+        window.setTimeout(() => layer.removeEventListener('contextmenu', noMenu));
         svg.remove();
-        this.finishShape(tool, n, vp, start, this.local(layer, ev), points, ev);
       };
+      const up = (ev: PointerEvent) => {
+        stop();
+        this.finishShape(tool, n, vp, start, endAt(this.local(layer, ev), ev), points, ev);
+      };
+      const cancel = () => stop();
       layer.addEventListener('pointermove', move);
       layer.addEventListener('pointerup', up);
+      layer.addEventListener('pointercancel', cancel);
+      if (shaped) {
+        window.addEventListener('keydown', key);
+        window.addEventListener('keyup', key);
+        layer.addEventListener('contextmenu', noMenu);
+      }
     });
   }
 
@@ -618,7 +638,7 @@ export class Annotator {
     }
     if (!this.rulerEl || !root.contains(this.rulerEl)) {
       const info = h('span', { class: 'ruler-info' });
-      const grip = h('div', { class: 'ruler-grip', role: 'button' }, info);
+      const grip = h('div', { class: 'ruler-grip', role: 'button', tabindex: '0' }, info);
       const rot = h('div', { class: 'ruler-rot', title: t.annot.rulerRotate });
       const el = h('div', { class: 'ink-ruler', 'aria-label': t.annot.ruler }, grip, rot);
       root.append(el);
@@ -648,27 +668,33 @@ export class Annotator {
           grab = [e.clientX - r.cx, e.clientY - r.cy];
         });
       let grab: Pt = [0, 0];
+      const chooseAngle = () => {
+        const b = grip.getBoundingClientRect();
+        showMenu(
+          [0, 30, 45, 60, 90, 120, 135, 150].map((d) => ({
+            id: `ruler-${d}`,
+            label: formatDegrees(d),
+            run: () => {
+              r.angle = rulerRotation(d);
+              this.placeRuler();
+            },
+          })),
+          { x: b.left, y: b.bottom + 6 },
+        );
+      };
       drag(
         grip,
         (ev) => {
           r.cx = ev.clientX - grab[0];
           r.cy = ev.clientY - grab[1];
         },
-        () => {
-          const b = grip.getBoundingClientRect();
-          showMenu(
-            [0, 30, 45, 60, 90, 120, 135, 150].map((d) => ({
-              id: `ruler-${d}`,
-              label: formatDegrees(d),
-              run: () => {
-                r.angle = rulerRotation(d);
-                this.placeRuler();
-              },
-            })),
-            { x: b.left, y: b.bottom + 6 },
-          );
-        },
+        chooseAngle,
       );
+      grip.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        chooseAngle();
+      });
       drag(rot, (ev) => {
         const b = root.getBoundingClientRect();
         const deg = (Math.atan2(ev.clientY - (b.top + r.cy), ev.clientX - (b.left + r.cx)) * 180) / Math.PI;

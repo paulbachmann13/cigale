@@ -471,6 +471,35 @@ test.describe('règle graduée et nuancier', () => {
   });
 });
 
+test.describe('formes propres avec Ctrl ou Maj', () => {
+  async function drawShape(page: Page, tool: string, key: string, dx: number, dy: number) {
+    const pb = await pageBox(page);
+    await page.click(`#tool-${tool}`);
+    await page.mouse.move(pb.x + 120, pb.y + 150);
+    await page.mouse.down();
+    await page.mouse.move(pb.x + 120 + dx, pb.y + 150 + dy, { steps: 5 });
+    await page.keyboard.down(key); // enfoncée en cours de tracé, sans bouger la souris
+    await page.mouse.up();
+    await page.keyboard.up(key);
+    await expect.poll(async () => (await annots(page)).filter((a) => a.kind === tool).length).toBe(1);
+    const [x0, y0, x1, y1] = (await annots(page)).find((a) => a.kind === tool)!.rect;
+    return { w: x1 - x0, h: y1 - y0 };
+  }
+
+  for (const [tool, key] of [['rect', 'Control'], ['ellipse', 'Shift']]) {
+    test(`${tool} avec ${key} : largeur égale à la hauteur`, async ({ page }) => {
+      const { w, h } = await drawShape(page, tool, key, 160, 70);
+      expect(w).toBeGreaterThan(50);
+      expect(Math.abs(w - h)).toBeLessThan(0.5);
+    });
+  }
+
+  test('ligne avec Ctrl : presque horizontale devient horizontale', async ({ page }) => {
+    const { w, h } = await drawShape(page, 'line', 'Control', 180, 12);
+    expect(h).toBeLessThan(w * 0.02 + 3); // la boîte d'une ligne garde l'épaisseur du trait
+  });
+});
+
 test.describe('lasso', () => {
   async function threeStrokes(page: Page) {
     const pb = await pageBox(page);

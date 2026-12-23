@@ -305,3 +305,20 @@ export function eraseTouched(a: Erasable, at: Pt, radius: number): boolean {
   if (a.kind === 'ellipse') return pointInPolygon(at, eraseOutline(a)[0]);
   return false;
 }
+
+/**
+ * Forme « propre » tracée avec Ctrl ou Maj enfoncé : carré ou cercle parfait (le plus grand côté l'emporte),
+ * ligne et flèche à 0°, 45°, 90°… Coordonnées à l'écran (mêmes unités en x et en y).
+ */
+export function constrainDrag(kind: 'box' | 'segment', start: Pt, end: Pt): Pt {
+  const dx = end[0] - start[0];
+  const dy = end[1] - start[1];
+  if (kind === 'box') {
+    const side = Math.max(Math.abs(dx), Math.abs(dy));
+    return [start[0] + (dx < 0 ? -side : side), start[1] + (dy < 0 ? -side : side)];
+  }
+  const step = Math.PI / 4;
+  const a = Math.round(Math.atan2(dy, dx) / step) * step;
+  const len = dx * Math.cos(a) + dy * Math.sin(a);
+  return [start[0] + len * Math.cos(a), start[1] + len * Math.sin(a)];
+}

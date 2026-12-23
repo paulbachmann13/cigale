@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from '../../src/data/annotations';
-import { annotSamples, densify, distToLine, eraseOutline, eraseTouched, lassoSelects, magnetAngle, nearestRulerEdge, pointInPolygon, projectOnLine, projectOnSegment, recognizeShape, resample, rulerEdges, simplify } from '../../src/data/shapes';
+import { annotSamples, constrainDrag, densify, distToLine, eraseOutline, eraseTouched, lassoSelects, magnetAngle, nearestRulerEdge, pointInPolygon, projectOnLine, projectOnSegment, recognizeShape, resample, rulerEdges, simplify } from '../../src/data/shapes';
 
 /** Bruit déterministe (graine fixe) : la main tremble un peu. */
 let seed = 7;
@@ -176,5 +176,15 @@ describe('gomme : formes', () => {
       expect(eraseTouched(l, [50, 51], 3)).toBe(true);
       expect(eraseTouched(l, [50, 80], 3)).toBe(false);
     }
+  });
+});
+
+describe('Ctrl ou Maj : formes propres', () => {
+  it('carré (le plus grand côté, dans le sens tiré) et lignes à 45°', () => {
+    expect(constrainDrag('box', [10, 10], [50, -5])).toEqual([50, -30]);
+    const [x, y] = constrainDrag('segment', [0, 0], [100, 6]);
+    expect([x, y]).toEqual([100, 0]);
+    const d = constrainDrag('segment', [0, 0], [80, 90]);
+    expect(d[0]).toBeCloseTo(d[1]);
   });
 });

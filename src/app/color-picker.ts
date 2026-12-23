@@ -134,7 +134,7 @@ export function openColorPicker(anchor: HTMLElement, initial: Rgb, onPick: (c: R
     if (!el.contains(n) && !anchor.contains(n)) close(true); // avant que le trait suivant ne commence : il a déjà la bonne couleur
   };
   el.addEventListener('keydown', (e) => {
-    e.stopPropagation(); // pas de raccourci de l'application pendant qu'on tape un code
+    if (!e.metaKey && !e.ctrlKey) e.stopPropagation(); // ⌘S, ⌘Z… restent actifs ; les lettres tapées ici ne déclenchent rien
     if (e.key === 'Escape') close(false);
     else if (e.key === 'Enter' && e.target !== ok && !(e.target instanceof HTMLButtonElement)) close(true);
   });
