@@ -241,3 +241,17 @@ test('un PDF protégé par mot de passe le reste après modification et enregist
   await expect(PDFDocument.load(bytes)).rejects.toThrow(/encrypted/i);
   expect((await PDFDocument.load(bytes, { ignoreEncryption: true })).context.trailerInfo.Encrypt).toBeDefined();
 });
+
+for (const [which, left, removed] of [['even', 2, '1'], ['odd', 1, '2']] as const) {
+  test(`supprimer une page sur deux (${which}), puis annuler`, async ({ page }) => {
+    await page.click('#btn-tools');
+    await page.click('[data-id="tool-alternate"]');
+    if (which === 'odd') await page.selectOption('#alternate-which', 'odd');
+    await expect(page.locator('#alternate-summary')).toContainText(`il en restera ${left}`);
+    await page.click('#alternate-go');
+    await expect(page.locator('.left-panel .thumb')).toHaveCount(left);
+    await expect(page.locator('.doc-view:not([hidden]) .page[data-page-number="1"] .textLayer')).toContainText(which === 'even' ? 'marmotte1' : `marmotte${removed}`);
+    await page.click('#btn-undo');
+    await expect(page.locator('.left-panel .thumb')).toHaveCount(3);
+  });
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { alternatePages } from '../../src/data/page-order';
 import { hexToRgb, hsvToRgb, rgbToHex, rgbToHsv } from '../../src/data/color';
 import { PT_PER_MM, formatCm, formatDegrees, rulerDegrees, rulerFlipped, rulerMarks, rulerRotation } from '../../src/data/ruler';
 
@@ -34,5 +35,13 @@ describe('couleurs du nuancier', () => {
     expect(rgbToHex(hexToRgb('f80')!)).toBe('#FF8800');
     expect(hexToRgb('#12ab9')).toBeNull();
     expect(hexToRgb('rouge')).toBeNull();
+  });
+});
+
+describe('une page sur deux', () => {
+  it('pages paires ou impaires, telles qu’elles sont numérotées', () => {
+    expect(alternatePages(5, 'even')).toEqual([1, 3]);
+    expect(alternatePages(5, 'odd')).toEqual([0, 2, 4]);
+    expect(alternatePages(1, 'even')).toEqual([]);
   });
 });

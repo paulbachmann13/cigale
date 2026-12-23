@@ -23,6 +23,7 @@ import { buildHome, type DocToolId, openSettings, openVersions, openWhatsNew } f
 import { type IconName, icon } from './icons';
 import { type MenuItem, showMenu } from './menu';
 import { openPalette } from './palette';
+import { openAlternatePagesDialog } from './alternate-pages';
 import { openColorPicker, syncCustomButton } from './color-picker';
 import { openCompressDialog } from './compress';
 import { openExportCommentsDialog } from './export-comments';
@@ -350,6 +351,7 @@ export class App {
     const idle = () => this.hideLoading();
     return {
       split: () => void this.openSplit(),
+      alternate: () => openAlternatePagesDialog(s, this.editing),
       crop: () => openCropDialog(s, this.editing),
       watermark: () => openWatermarkDialog(s, this.editing),
       headerfooter: () => openHeaderFooterDialog(s, this.editing),
@@ -414,6 +416,7 @@ export class App {
   private toolsMenuItems(s: Session): MenuItem[] {
     const run = this.toolRunners(s);
     return [
+        { id: 'tool-alternate', label: t.docTools.alternate, run: run.alternate },
         { id: 'tool-watermark', label: t.docTools.watermark, run: run.watermark },
         { id: 'tool-headerfooter', label: t.docTools.headerFooter, run: run.headerfooter },
         { id: 'tool-crop', label: t.docTools.crop, run: run.crop },
