@@ -89,7 +89,7 @@ Dans Cigale, sur `simple-3p.pdf` : un surlignage jaune sur une ligne, un soulign
 3. Poser la paume sur l'écran en écrivant : aucun trait parasite ? Un doigt fait-il défiler la page (après un premier trait au Pencil) ?
 4. Gomme ; Annuler / Rétablir (trait par trait) ; attendre 2 s puis enregistrer, rouvrir dans Aperçu / Acrobat : même forme, surligneur transparent sur le texte.
 5. Tracer un cercle, un rectangle, une ligne puis maintenir le Pencil : forme parfaite ? Ça ne transforme pas l'écriture ?
-6. Règle : bouton à côté du stylo ; la déplacer, la tourner (aimant), tracer le long du bord au Pencil.
+6. Règle : bouton à côté du stylo ; la déplacer, la tourner (aimant), tracer le long du bord au Pencil. Toucher l'angle au doigt pour en choisir un ; vérifier les graduations après un zoom. Nuancier (rond arc-en-ciel) : choisir une couleur au doigt et au Pencil.
 7. Lasso : entourer des traits au Pencil ; les déplacer avec le doigt/Pencil ; Dupliquer ; Supprimer.
 8. Nouveau carnet (accueil) : Seyès, quadrillé, ligné, pointillé ; imprimer une page Seyès et vérifier les carreaux (2 mm / 8 mm) ; ouvrir le carnet enregistré dans Aperçu / Acrobat.
 9. Ajouter une image (photo prise à l'iPad) : l'orientation est-elle bonne ? la déplacer, la redimensionner.

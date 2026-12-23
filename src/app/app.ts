@@ -23,6 +23,7 @@ import { buildHome, type DocToolId, openSettings, openVersions, openWhatsNew } f
 import { type IconName, icon } from './icons';
 import { type MenuItem, showMenu } from './menu';
 import { openPalette } from './palette';
+import { openColorPicker, syncCustomButton } from './color-picker';
 import { openCompressDialog } from './compress';
 import { openExportCommentsDialog } from './export-comments';
 import { bindExternalLinks } from './links';
@@ -76,6 +77,8 @@ export class App {
   private widthSelect = h('select', { id: 'annot-width', 'aria-label': t.annot.width });
   private sizeSelect = h('select', { id: 'annot-size', 'aria-label': t.annot.fontSize });
   private swatches: HTMLButtonElement[] = [];
+  /** Bouton « Autre couleur… » de la barre du haut. */
+  private customSwatch = h('button', { type: 'button', class: 'swatch custom-color', id: 'annot-color-custom', title: t.color.other, 'aria-label': t.color.other, 'aria-haspopup': 'dialog', onclick: () => openColorPicker(this.customSwatch, this.active?.annotator.selection?.color ?? this.annotStyle.color, (c) => this.setColor(c)) });
   private toolColors: Partial<Record<Tool, Rgb>> = { highlight: COLORS[0].rgb, underline: COLORS[3].rgb, strikeout: COLORS[3].rgb };
   private commentsBadge = h('span', { class: 'panel-badge', id: 'comments-badge', hidden: true });
   private commentsTabBtn = h('button', { id: 'panel-tab-comments', role: 'tab' }, t.annot.panel);
@@ -1222,6 +1225,7 @@ export class App {
       stampBtn,
       h('span', { class: 'sep' }),
       ...this.swatches,
+      this.customSwatch,
       this.widthSelect,
       this.sizeSelect,
       h('span', { class: 'spacer' }),
@@ -1462,6 +1466,7 @@ export class App {
     const sel = this.active?.annotator.selection;
     const color = sel?.color ?? this.annotStyle.color;
     this.swatches.forEach((b, i) => b.classList.toggle('on', COLORS[i].rgb.every((c, k) => Math.abs(c - color[k]) < 0.01)));
+    syncCustomButton(this.customSwatch, color);
     const tool = this.annotTool;
     if (tool === 'ink') {
       // les épaisseurs proposées dépendent du stylo
@@ -1482,14 +1487,14 @@ export class App {
     this.rulerBtn.classList.toggle('on', !!this.active?.ink.ruler.visible);
     this.rulerBtn.setAttribute('aria-pressed', String(!!this.active?.ink.ruler.visible));
     this.widthSelect.hidden = tool === 'eraser' || tool === 'lasso';
-    this.swatches.forEach((b) => (b.hidden = tool === 'eraser' || tool === 'lasso'));
+    [...this.swatches, this.customSwatch].forEach((b) => (b.hidden = tool === 'eraser' || tool === 'lasso'));
     this.widthSelect.value = String(sel && sel.width ? Math.round(sel.width) : this.annotStyle.width);
     this.sizeSelect.value = String(sel?.fontSize ?? this.annotStyle.fontSize);
     this.sizeSelect.hidden = !(tool === 'freetext' || sel?.kind === 'freetext');
     // Barre flottante : elle remplace les commandes d'écriture de la barre du haut
     const dockOn = !!this.active && loadSettings().floatingBar && (tool === 'ink' || tool === 'eraser' || tool === 'lasso');
     if (dockOn) {
-      for (const el of [this.penSelect, this.favBox, this.favAdd, this.rulerBtn, this.widthSelect, ...this.swatches]) el.hidden = true;
+      for (const el of [this.penSelect, this.favBox, this.favAdd, this.rulerBtn, this.widthSelect, ...this.swatches, this.customSwatch]) el.hidden = true;
     }
     this.penDock?.show(dockOn);
     if (dockOn) this.penDock.sync();

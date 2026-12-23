@@ -326,6 +326,8 @@ export const fr = {
     ruler: 'Règle',
     rulerMove: 'Déplacer la règle',
     rulerRotate: 'Tourner la règle',
+    rulerAngle: 'Règle à {angle} : glisser pour la déplacer, toucher pour choisir un angle',
+    rulerUnit: 'cm',
     pens: { pen: 'Stylo', fountain: 'Plume', highlighter: 'Surligneur' },
     kinds: {
       highlight: 'Surlignage',
@@ -390,6 +392,15 @@ export const fr = {
     failed: 'Cigale n’a pas pu modifier les commentaires de « {name} » : {detail}\n\nLe document n’a pas été touché.',
     emptyText: 'Le texte est vide : rien n’a été ajouté.',
     unicodeNote: 'Certains caractères ne peuvent pas être dessinés dans la zone de texte (ils sont remplacés par « ? » à l’affichage) ; le texte exact reste dans le commentaire.',
+  },
+  color: {
+    title: 'Choisir une couleur',
+    other: 'Autre couleur…',
+    area: 'Nuance (flèches du clavier pour ajuster)',
+    hue: 'Teinte',
+    hex: 'Code couleur, par exemple #1A6FD9',
+    use: 'Utiliser',
+    recent: 'Récentes',
   },
   form: {
     hint: 'Ce document est un formulaire : cliquez dans un champ pour le remplir.',

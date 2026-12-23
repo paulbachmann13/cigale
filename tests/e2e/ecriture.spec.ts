@@ -371,7 +371,7 @@ test.describe('règle', () => {
     await page.mouse.up();
     const a = Math.PI / 4;
     const nx = -Math.sin(a), ny = Math.cos(a);
-    const edgeCenter = { x: cx + (nx * -44) / 2, y: cy + (ny * -44) / 2 };
+    const edgeCenter = { x: cx + (nx * -60) / 2, y: cy + (ny * -60) / 2 };
     await page.mouse.move(edgeCenter.x - 50 * Math.cos(a) + 3, edgeCenter.y - 50 * Math.sin(a) - 3);
     await page.mouse.down();
     await page.mouse.move(edgeCenter.x + 90 * Math.cos(a), edgeCenter.y + 90 * Math.sin(a), { steps: 10 });
@@ -395,6 +395,79 @@ test.describe('règle', () => {
     await expect(page.locator('.ink-ruler')).toHaveCount(0);
     await page.click('#tool-ink');
     await expect(page.locator('.ink-ruler')).toBeVisible();
+  });
+});
+
+test.describe('règle graduée et nuancier', () => {
+  const ruler = (page: Page) => page.locator('.ink-ruler');
+
+  test('graduations en centimètres qui suivent le zoom, angle affiché et choisi au toucher', async ({ page }) => {
+    await page.click('#tool-ink');
+    await page.click('#tool-ruler');
+    const info = ruler(page).locator('.ruler-info');
+    await expect(info).toHaveText('0°');
+    await expect(ruler(page).locator('.ruler-marks text', { hasText: /^0$/ }).first()).toBeAttached();
+    const cm = () => page.evaluate(() => {
+      const t = [...document.querySelectorAll('.ruler-marks text')].filter((x) => x.textContent === '0' || x.textContent === '5');
+      return Number(t[2].getAttribute('x')) - Number(t[0].getAttribute('x'));
+    });
+    const before = await cm();
+    await page.click('#btn-zoom-in');
+    await expect.poll(cm).toBeGreaterThan(before * 1.05);
+    await ruler(page).locator('.ruler-grip').click();
+    await page.click('[data-id="ruler-30"]');
+    await expect(info).toHaveText('30°');
+    await expect(ruler(page)).toHaveAttribute('style', /rotate\(-0\.52/);
+    await ruler(page).locator('.ruler-grip').click();
+    await page.click('[data-id="ruler-120"]');
+    await expect(info).toHaveText('120°');
+  });
+
+  test('pendant un tracé le long de la règle, sa longueur s’affiche, puis l’angle revient', async ({ page }) => {
+    await page.click('#tool-ink');
+    await page.click('#tool-ruler');
+    const box = (await ruler(page).boundingBox())!;
+    await page.mouse.move(box.x + 60, box.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 260, box.y + 3, { steps: 8 });
+    await expect(ruler(page).locator('.ruler-info')).toHaveText(/^\d+,\d cm$/);
+    await page.mouse.up();
+    await expect(ruler(page).locator('.ruler-info')).toHaveText('0°');
+  });
+
+  test('une couleur exacte choisie au code : le trait la prend, elle reste dans les récentes', async ({ page }) => {
+    await page.click('#tool-ink');
+    await page.click('#annot-color-custom');
+    await page.fill('#cp-hex', '#12ab9f');
+    await page.press('#cp-hex', 'Enter');
+    await expect(page.locator('#color-picker')).toHaveCount(0);
+    await expect(page.locator('#annot-color-custom')).toHaveClass(/on/);
+    const pb = await pageBox(page);
+    await wave(page, pb.x + 80, pb.y + 100);
+    await expect.poll(() => count(page)).toBe(1);
+    expect((await strokes(page))[0].color.map((c) => Math.round(c * 255))).toEqual([0x12, 0xab, 0x9f]);
+    await page.click('#annot-color-custom');
+    await expect(page.locator('#color-picker [aria-label="#12AB9F"]')).toBeVisible();
+    await page.fill('#cp-hex', '#000fff');
+    await page.press('#cp-hex', 'Escape'); // annule : la couleur ne change pas
+    await expect(page.locator('#color-picker')).toHaveCount(0);
+    await page.click('#annot-color-custom');
+    await expect(page.locator('#cp-hex')).toHaveValue('#12AB9F');
+  });
+
+  test('barre flottante : le nuancier s’ouvre, un clic dans la page garde la couleur et écrit', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('cigale-settings', JSON.stringify({ floatingBar: true })));
+    await page.click('#tool-ink');
+    await page.click('#dock-color-custom');
+    const area = (await page.locator('#cp-area').boundingBox())!;
+    await page.mouse.click(area.x + area.width - 2, area.y + 2); // coin « couleur pure et vive »
+    const hex = await page.locator('#cp-hex').inputValue();
+    const pb = await pageBox(page);
+    await wave(page, pb.x + 80, pb.y + 100);
+    await expect(page.locator('#color-picker')).toHaveCount(0);
+    await expect.poll(() => count(page)).toBe(1);
+    const c = (await strokes(page))[0].color.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+    expect('#' + c.toUpperCase()).toBe(hex);
   });
 });
 
