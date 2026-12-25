@@ -1,13 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Autorisations de la fenêtre principale",
-  "windows": ["main"],
+  "description": "Autorisations des fenêtres de Cigale",
+  "windows": ["main", "w-*"],
   "permissions": [
     "core:default",
     "core:event:allow-listen",
     "updater:default",
     "core:window:allow-destroy",
+    "core:window:allow-set-focus",
+    "core:window:allow-unminimize",
     "core:webview:allow-print",
     "dialog:allow-open",
     "dialog:allow-save",

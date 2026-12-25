@@ -8,7 +8,7 @@ import { listMarksOp } from '../pdf/ops-client';
 import { strokesFromAnnots } from '../data/ink-model';
 import { DocView, type ViewMode } from '../pdf/viewer';
 import { deleteBackupsNamed } from '../storage/backups';
-import { deleteDraft, listDrafts, newDraftId, readDraft, saveDraft } from '../storage/autosave';
+import { deleteDraft, holdDraft, isDraftHeld, listDrafts, listFreeDrafts, newDraftId, readDraft, saveDraft } from '../storage/autosave';
 import { forgetRecent, recentHandle, rememberFile } from '../storage/recent';
 import { type PenKind, PENS } from '../data/ink';
 import { InkStore } from './ink-store';
@@ -30,7 +30,7 @@ import { openExportCommentsDialog } from './export-comments';
 import { bindExternalLinks } from './links';
 import { buildOutline } from './outline';
 import { printDocument } from './print';
-import { destroyWindow, isTauri, onCloseRequested, onFinderOpen, onQuitRequest, quitApp, takeStartupOpens, tauriHandleFromPath } from './tauri-files';
+import { destroyWindow, isTauri, onCloseRequested, onFinderOpen, onQuitRequest, focusWindow, hasOtherWindows, isMainWindow, openDesktopWindow, takeStartupOpens, tauriHandleFromPath } from './tauri-files';
 import { PageList } from './pagelist';
 import { openCombineDialog, openSplitDialog } from './tools';
 import { openExportImagesDialog } from './export-images';
@@ -145,7 +145,7 @@ export class App {
     this.buildShell();
     this.bindGlobalEvents();
     this.showHome();
-    void listDrafts().then((d) => d.length && toast(t.home.resumeFound));
+    void listFreeDrafts().then((d) => d.length && toast(t.home.resumeFound));
   }
 
   // ───────────────────────── construction de l'interface ─────────────────────────
@@ -321,6 +321,7 @@ export class App {
     const has = !!s && !this.workspace.hidden;
     return [
       { id: 'home', label: t.file.home, run: () => this.showHome() },
+      { id: 'new-window', label: t.file.newWindow, run: () => void this.openNewWindow(), separatorBefore: true },
       { id: 'open', label: t.file.open, shortcut: `${mod}O`, run: () => void this.openDialog(), separatorBefore: true },
       { id: 'new-notebook', label: `${t.home.notebook}…`, run: () => this.openNewNotebook(), separatorBefore: true },
       { id: 'combine', label: t.file.combine, run: () => this.openCombine() },
@@ -331,6 +332,7 @@ export class App {
       { id: 'export-comments', label: t.annot.exportComments, disabled: !has, run: () => void this.exportComments() },
       { id: 'properties', label: t.file.properties, disabled: !has, run: () => s && void openPropertiesDialog(s, this.editing) },
       { id: 'close', label: t.file.close, disabled: !has, run: () => s && void this.close(s.id), separatorBefore: true },
+      { id: 'close-all', label: t.file.closeAll, disabled: this.sessions.length === 0, run: () => void this.closeAll() },
       ...(isTauri() ? [{ id: 'update', label: t.update.check, run: () => void this.checkForUpdates(false), separatorBefore: true }] : []),
       { id: 'versions', label: t.file.versions, run: () => openVersions(), separatorBefore: true },
       { id: 'settings', label: t.home.settings, run: () => openSettings(this) },
@@ -661,6 +663,12 @@ export class App {
     for (const f of files) await this.openFile(f.file, f.handle, files.length > 1);
   }
 
+  /** Une deuxième fenêtre, pour voir deux documents côte à côte. */
+  private async openNewWindow(): Promise<void> {
+    if (isTauri()) return openDesktopWindow().catch((e) => toast(fmt(t.file.newWindowFailed, { detail: String(e) })));
+    if (!window.open(location.pathname, '_blank', 'popup,width=1000,height=800')) toast(t.file.newWindowBlocked);
+  }
+
   /** Application Mac : ouvre des chemins (double-clic dans le Finder, « Ouvrir avec »). */
   async openPaths(paths: string[]): Promise<void> {
     const files: PickedFile[] = [];
@@ -679,8 +687,8 @@ export class App {
   async setupDesktop(): Promise<void> {
     this.announceNewVersion();
     if (!isTauri()) return;
-    // vérification discrète des mises à jour, peu après le démarrage
-    if (loadSettings().autoUpdate) window.setTimeout(() => void this.checkForUpdates(true), 5000);
+    // vérification discrète des mises à jour, peu après le démarrage (par la première fenêtre seulement)
+    if (loadSettings().autoUpdate && (await isMainWindow())) window.setTimeout(() => void this.checkForUpdates(true), 5000);
     await onFinderOpen((paths) => void this.openPaths(paths));
     const startup = await takeStartupOpens();
     if (startup.length) void this.openPaths(startup);
@@ -701,7 +709,7 @@ export class App {
       if (this.closing) return;
       this.closing = true;
       try {
-        if (await this.confirmCloseAll()) await quitApp();
+        if (await this.confirmCloseAll()) await destroyWindow(); // l'application s'arrête avec sa dernière fenêtre
       } finally {
         this.closing = false;
       }
@@ -721,9 +729,18 @@ export class App {
   /** Cherche (et propose d'installer) une mise à jour. `silent` : au démarrage, sans rien dire s'il n'y a rien. */
   async checkForUpdates(silent: boolean): Promise<void> {
     if (!isTauri()) return;
+    // le redémarrage fermerait les autres fenêtres sans leur laisser poser leurs questions
+    if (await hasOtherWindows()) return silent ? undefined : toast(t.update.otherWindows);
     const { runUpdateCheck, tauriDeps } = await import('./updater');
     const deps = await tauriDeps(() => this.saveAllDraftsNow());
-    await runUpdateCheck(deps, silent);
+    // une fenêtre a pu s'ouvrir pendant la vérification : on revérifie au moment de dire « Installer »
+    const ask: typeof deps.ask = async (message, notes) => {
+      if (!(await deps.ask(message, notes))) return false;
+      if (!(await hasOtherWindows())) return true;
+      toast(t.update.otherWindows);
+      return false;
+    };
+    await runUpdateCheck({ ...deps, ask }, silent);
   }
 
   /** Avant un redémarrage (mise à jour) : le travail non enregistré est mis de côté, même si la sauvegarde automatique est réglée sur « non ». */
@@ -877,6 +894,7 @@ export class App {
   }
 
   private async addSession(name: string, bytes: Uint8Array, opts: { handle?: FileSystemFileHandle; unsaved?: boolean; draftId?: string }, password: string | undefined, pdf: import('pdfjs-dist').PDFDocumentProxy, startedAt: number) {
+    const draftId = opts.draftId ?? newDraftId();
     const settings = loadSettings();
     this.homeEl.hidden = true;
     this.workspace.hidden = false;
@@ -907,7 +925,8 @@ export class App {
       tab,
       annots: [],
       pendingSelect: null,
-      draftId: opts.draftId ?? newDraftId(),
+      draftId,
+      releaseDraft: holdDraft(draftId),
       formModified: false,
       ink: new InkStore(),
       hasForm: false,
@@ -1128,23 +1147,31 @@ export class App {
     this.updateEditUi(s);
   }
 
-  async close(id: number): Promise<void> {
+  /** Ferme tous les documents, un par un ; on s'arrête si l'utilisateur annule une question. */
+  private async closeAll(): Promise<void> {
+    for (const s of [...this.sessions]) if (!(await this.close(s.id))) return;
+  }
+
+  /** Faux si le document est resté ouvert (question annulée, enregistrement refusé). */
+  async close(id: number): Promise<boolean> {
     const i = this.sessions.findIndex((x) => x.id === id);
-    if (i < 0) return;
+    if (i < 0) return true;
     const s = this.sessions[i];
     await this.editing.whenIdle(); // une modification demandée à l'instant n'est peut-être pas encore comptée
-    if (!this.sessions.includes(s)) return; // déjà fermé entre-temps
+    if (!this.sessions.includes(s)) return true; // déjà fermé entre-temps
     if (isDirty(s)) {
       this.activate(s.id);
+      if (isTauri()) await focusWindow(); // avec plusieurs fenêtres, la question doit être visible
       const answer = await askUnsaved(s.name);
-      if (answer === 'cancel') return;
-      if (answer === 'save' && !(await this.editing.save(s))) return;
+      if (answer === 'cancel') return false;
+      if (answer === 'save' && !(await this.editing.save(s))) return false;
     }
     window.clearTimeout(s.draftTimer);
     void deleteDraft(s.draftId); // fermé en connaissance de cause (enregistré ou abandonné)
     const at = this.sessions.indexOf(s); // les onglets ont pu changer pendant les questions
-    if (at < 0) return;
+    if (at < 0) return true;
     this.sessions.splice(at, 1);
+    s.releaseDraft();
     s.annotator.destroy();
     s.thumbs.destroy();
     s.grid?.destroy();
@@ -1162,6 +1189,7 @@ export class App {
         this.showHome();
       }
     }
+    return true;
   }
 
   // ───────────────────────── commentaires ─────────────────────────
@@ -1667,8 +1695,17 @@ export class App {
     else s.draftTimer = window.setTimeout(write, 2000);
   }
 
+  /** Vrai (avec un message) si une autre fenêtre a repris ce travail depuis l'affichage de l'accueil. */
+  async draftTaken(id: string): Promise<boolean> {
+    if (this.hasDraft(id) || !(await isDraftHeld(id))) return false;
+    toast(t.home.resumeElsewhere);
+    this.refreshHome();
+    return true;
+  }
+
   /** Rouvre un travail sauvegardé automatiquement, comme document non enregistré. */
   async resumeDraft(id: string, name: string): Promise<void> {
+    if (await this.draftTaken(id)) return;
     const bytes = await readDraft(id);
     if (!bytes) {
       toast(t.home.resumeGone);

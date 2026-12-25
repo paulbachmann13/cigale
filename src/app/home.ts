@@ -2,7 +2,7 @@ import { parseChangelog, stripMarkup } from '../data/changelog';
 import { formatSize } from '../data/recent';
 import { fmt, t } from '../i18n/fr';
 import { deleteBackup, listBackups, readBackup } from '../storage/backups';
-import { deleteDraft, listDrafts } from '../storage/autosave';
+import { deleteDraft, listFreeDrafts } from '../storage/autosave';
 import { clearRecents, loadRecents } from '../storage/recent';
 import { downloadBytes } from './save';
 import changelogMd from '../../CHANGELOG.md?raw';
@@ -52,7 +52,7 @@ export function buildHome(app: App): HTMLElement {
   }
 
   const drafts = h('ul', { class: 'recent-list', id: 'drafts-list' });
-  void listDrafts().then((all) => {
+  void listFreeDrafts().then((all) => {
     const items = all.filter((d) => !app.hasDraft(d.id));
     if (!items.length) drafts.append(h('li', { class: 'empty', id: 'no-drafts' }, t.home.resumeNone));
     for (const d of items) {
@@ -63,7 +63,7 @@ export function buildHome(app: App): HTMLElement {
           h('span', { class: 'recent-name' }, d.name),
           h('span', { class: 'recent-meta' }, `${formatSize(d.size)} · ${new Date(d.at).toLocaleString('fr-FR')}`),
           h('button', { class: 'link', 'data-resume': d.id, onclick: () => void app.resumeDraft(d.id, d.name) }, t.home.resumeOpen),
-          h('button', { class: 'link', 'data-discard': d.id, onclick: () => void deleteDraft(d.id).then(() => app.refreshHome()) }, t.home.resumeDelete),
+          h('button', { class: 'link', 'data-discard': d.id, onclick: () => void app.draftTaken(d.id).then((taken) => (taken ? undefined : deleteDraft(d.id).then(() => app.refreshHome()))) }, t.home.resumeDelete),
         ),
       );
     }

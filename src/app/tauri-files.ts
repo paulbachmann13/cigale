@@ -128,10 +128,31 @@ export async function takeStartupOpens(): Promise<string[]> {
   return invoke<string[]>('take_pending_opens');
 }
 
-/** Fichiers ouverts par le Finder pendant que Cigale tourne. Renvoie la fonction qui arrête l'écoute. */
+/** Fichiers ouverts par le Finder pendant que Cigale tourne (envoyés à une seule fenêtre). Renvoie la fonction qui arrête l'écoute. */
 export async function onFinderOpen(cb: (paths: string[]) => void): Promise<() => void> {
-  const { listen } = await import('@tauri-apps/api/event');
-  return listen<string[]>('cigale://open', (e) => cb(e.payload));
+  const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+  return getCurrentWebviewWindow().listen<string[]>('cigale://open', (e) => cb(e.payload));
+}
+
+export async function openDesktopWindow(): Promise<void> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('new_window');
+}
+
+export async function isMainWindow(): Promise<boolean> {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  return getCurrentWindow().label === 'main';
+}
+
+export async function hasOtherWindows(): Promise<boolean> {
+  const { getAllWindows } = await import('@tauri-apps/api/window');
+  return (await getAllWindows()).length > 1;
+}
+
+export async function focusWindow(): Promise<void> {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  await getCurrentWindow().unminimize().catch(() => undefined); // réduite dans le Dock, la question resterait invisible
+  await getCurrentWindow().setFocus().catch(() => undefined);
 }
 
 /** Demande à la fenêtre de se fermer (déjà confirmé par l'utilisateur). */
@@ -152,9 +173,4 @@ export async function onCloseRequested(cb: (prevent: () => void) => Promise<void
 export async function onQuitRequest(cb: () => void): Promise<void> {
   const { listen } = await import('@tauri-apps/api/event');
   await listen('cigale://quit-request', () => cb());
-}
-
-export async function quitApp(): Promise<void> {
-  const { invoke } = await import('@tauri-apps/api/core');
-  await invoke('quit_app');
 }
