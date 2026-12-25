@@ -34,3 +34,18 @@ test('nouvelle fenêtre : un accueil à part, sans proposer le travail ouvert da
   await other.reload();
   await expect(other.locator('#drafts-list [data-draft]')).toHaveCount(1); // fermée sans enregistrer : on peut reprendre
 });
+
+test('un travail repris ailleurs entre-temps n’est ni rouvert ni supprimé', async ({ page, context }) => {
+  await page.click('#btn-rot-right');
+  await page.waitForTimeout(3000);
+  await page.close();
+  const a = await context.newPage();
+  const b = await context.newPage();
+  for (const p of [a, b]) await gotoHome(p);
+  await a.click('[data-resume]');
+  await expect(a.locator('#btn-rot-right')).toBeEnabled();
+  await waitFirstPage(a);
+  await b.click('[data-discard]');
+  await expect(b.locator('#toast')).toContainText('autre fenêtre');
+  await expect(b.locator('#drafts-list #no-drafts')).toBeVisible();
+});

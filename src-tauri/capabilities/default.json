@@ -9,6 +9,7 @@
     "updater:default",
     "core:window:allow-destroy",
     "core:window:allow-set-focus",
+    "core:window:allow-unminimize",
     "core:webview:allow-print",
     "dialog:allow-open",
     "dialog:allow-save",

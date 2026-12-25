@@ -37,10 +37,17 @@ export function holdDraft(id: string): () => void {
   return release;
 }
 
+const heldDrafts = async (): Promise<Set<string>> => {
+  const q = await navigator.locks?.query();
+  return new Set([...(q?.held ?? []), ...(q?.pending ?? [])].map((l) => l.name ?? ''));
+};
+
+export const isDraftHeld = async (id: string): Promise<boolean> => (await heldDrafts()).has(HELD + id);
+
 /** Les copies de secours des documents qui ne sont ouverts dans aucune fenêtre. */
 export async function listFreeDrafts(): Promise<Draft[]> {
   const all = await listDrafts();
-  const held = new Set((await navigator.locks?.query())?.held?.map((l) => l.name ?? '') ?? []);
+  const held = await heldDrafts();
   return all.filter((d) => !held.has(HELD + d.id));
 }
 

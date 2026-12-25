@@ -63,7 +63,7 @@ export function buildHome(app: App): HTMLElement {
           h('span', { class: 'recent-name' }, d.name),
           h('span', { class: 'recent-meta' }, `${formatSize(d.size)} · ${new Date(d.at).toLocaleString('fr-FR')}`),
           h('button', { class: 'link', 'data-resume': d.id, onclick: () => void app.resumeDraft(d.id, d.name) }, t.home.resumeOpen),
-          h('button', { class: 'link', 'data-discard': d.id, onclick: () => void deleteDraft(d.id).then(() => app.refreshHome()) }, t.home.resumeDelete),
+          h('button', { class: 'link', 'data-discard': d.id, onclick: () => void app.draftTaken(d.id).then((taken) => (taken ? undefined : deleteDraft(d.id).then(() => app.refreshHome()))) }, t.home.resumeDelete),
         ),
       );
     }

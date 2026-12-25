@@ -79,6 +79,7 @@ export const fr = {
     resumeOpen: 'Reprendre',
     resumeDelete: 'Supprimer',
     resumeFound: 'Du travail non enregistré a été retrouvé (voir « Reprendre » sur l’accueil).',
+    resumeElsewhere: 'Ce travail est déjà ouvert dans une autre fenêtre.',
     resumeGone: 'Cette sauvegarde n’existe plus.',
     settings: 'Paramètres',
     whatsNew: 'Nouveautés',

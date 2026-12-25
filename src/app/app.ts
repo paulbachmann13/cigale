@@ -8,7 +8,7 @@ import { listMarksOp } from '../pdf/ops-client';
 import { strokesFromAnnots } from '../data/ink-model';
 import { DocView, type ViewMode } from '../pdf/viewer';
 import { deleteBackupsNamed } from '../storage/backups';
-import { deleteDraft, holdDraft, listDrafts, listFreeDrafts, newDraftId, readDraft, saveDraft } from '../storage/autosave';
+import { deleteDraft, holdDraft, isDraftHeld, listDrafts, listFreeDrafts, newDraftId, readDraft, saveDraft } from '../storage/autosave';
 import { forgetRecent, recentHandle, rememberFile } from '../storage/recent';
 import { type PenKind, PENS } from '../data/ink';
 import { InkStore } from './ink-store';
@@ -733,7 +733,14 @@ export class App {
     if (await hasOtherWindows()) return silent ? undefined : toast(t.update.otherWindows);
     const { runUpdateCheck, tauriDeps } = await import('./updater');
     const deps = await tauriDeps(() => this.saveAllDraftsNow());
-    await runUpdateCheck(deps, silent);
+    // une fenêtre a pu s'ouvrir pendant la vérification : on revérifie au moment de dire « Installer »
+    const ask: typeof deps.ask = async (message, notes) => {
+      if (!(await deps.ask(message, notes))) return false;
+      if (!(await hasOtherWindows())) return true;
+      toast(t.update.otherWindows);
+      return false;
+    };
+    await runUpdateCheck({ ...deps, ask }, silent);
   }
 
   /** Avant un redémarrage (mise à jour) : le travail non enregistré est mis de côté, même si la sauvegarde automatique est réglée sur « non ». */
@@ -1688,8 +1695,17 @@ export class App {
     else s.draftTimer = window.setTimeout(write, 2000);
   }
 
+  /** Vrai (avec un message) si une autre fenêtre a repris ce travail depuis l'affichage de l'accueil. */
+  async draftTaken(id: string): Promise<boolean> {
+    if (this.hasDraft(id) || !(await isDraftHeld(id))) return false;
+    toast(t.home.resumeElsewhere);
+    this.refreshHome();
+    return true;
+  }
+
   /** Rouvre un travail sauvegardé automatiquement, comme document non enregistré. */
   async resumeDraft(id: string, name: string): Promise<void> {
+    if (await this.draftTaken(id)) return;
     const bytes = await readDraft(id);
     if (!bytes) {
       toast(t.home.resumeGone);

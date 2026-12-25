@@ -15,6 +15,8 @@ struct Opens {
     ready: Mutex<bool>,
     /// Fichiers demandés par le système avant que l'interface soit prête.
     pending: Mutex<Vec<String>>,
+    /// Dernière fenêtre passée au premier plan (quand on double-clique dans le Finder, aucune n'a le focus).
+    last_focused: Mutex<Option<String>>,
 }
 
 /// Appelée par l'interface au démarrage : renvoie (et vide) la liste des fichiers à ouvrir.
@@ -76,9 +78,8 @@ async fn new_window(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), 
 /// La fenêtre qui doit recevoir un fichier : celle qui est devant, sinon la première, sinon n'importe laquelle.
 fn target_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     let windows = app.webview_windows();
-    windows
-        .values()
-        .find(|w| w.is_focused().unwrap_or(false))
+    let last = app.state::<Opens>().last_focused.lock().unwrap().clone();
+    last.and_then(|label| windows.get(&label))
         .or_else(|| windows.get("main"))
         .or_else(|| windows.values().next())
         .cloned()
@@ -201,6 +202,11 @@ pub fn run() {
         // Mises à jour automatiques (Releases GitHub signées) : vérification et installation depuis l'interface.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Opens::default())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(true) = event {
+                *window.state::<Opens>().last_focused.lock().unwrap() = Some(window.label().to_string());
+            }
+        })
         .invoke_handler(tauri::generate_handler![take_pending_opens, new_window, relaunch_app])
         .setup(|app| {
             // Windows : le PDF double-cliqué arrive dans les arguments de la ligne de commande.

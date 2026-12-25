@@ -151,6 +151,7 @@ export async function hasOtherWindows(): Promise<boolean> {
 
 export async function focusWindow(): Promise<void> {
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  await getCurrentWindow().unminimize().catch(() => undefined); // réduite dans le Dock, la question resterait invisible
   await getCurrentWindow().setFocus().catch(() => undefined);
 }
 
