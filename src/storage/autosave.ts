@@ -14,7 +14,9 @@ export const MAX_DRAFT_BYTES = 150 * 1024 * 1024;
 
 let chain: Promise<unknown> = Promise.resolve();
 function serial<T>(fn: () => Promise<T>): Promise<T> {
-  const next = chain.then(fn, fn);
+  // plusieurs fenêtres partagent la liste : un verrou commun évite qu'une écriture en efface une autre
+  const locked = (): Promise<T> => (navigator.locks ? (navigator.locks.request('cigale-drafts', fn) as Promise<T>) : fn());
+  const next = chain.then(locked, locked);
   chain = next.catch(() => undefined);
   return next;
 }
@@ -23,6 +25,23 @@ export const newDraftId = () => `${Date.now().toString(36)}-${Math.random().toSt
 
 export async function listDrafts(): Promise<Draft[]> {
   return (await idbGet<Draft[]>(INDEX).catch(() => undefined)) ?? [];
+}
+
+const HELD = 'cigale-draft:';
+
+/** Signale qu'un document est ouvert (ici ou dans une autre fenêtre) : sa copie de secours ne doit pas être proposée. Renvoie la fonction qui le libère. */
+export function holdDraft(id: string): () => void {
+  let release = () => undefined as void;
+  const done = new Promise<void>((resolve) => (release = resolve));
+  void navigator.locks?.request(HELD + id, () => done);
+  return release;
+}
+
+/** Les copies de secours des documents qui ne sont ouverts dans aucune fenêtre. */
+export async function listFreeDrafts(): Promise<Draft[]> {
+  const all = await listDrafts();
+  const held = new Set((await navigator.locks?.query())?.held?.map((l) => l.name ?? '') ?? []);
+  return all.filter((d) => !held.has(HELD + d.id));
 }
 
 export const saveDraft = (id: string, name: string, bytes: Uint8Array): Promise<void> =>

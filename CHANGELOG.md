@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [1.12.0] — 2026-12-25
+
+### Ajouté
+- **Fermer tous les documents** (menu Fichier ou ⌘K) : les documents non enregistrés sont proposés un par un, et « Annuler » arrête tout.
+- **Nouvelle fenêtre** (menu Fichier ou ⌘K) : deux Cigale côte à côte, pour comparer deux documents à l'écran.
+
+### Corrigé
+- **Mac : ⌘Q demande maintenant d’enregistrer** avant de quitter, au lieu de fermer tout de suite.
+
 ## [1.11.0] — 2026-12-23
 
 ### Ajouté

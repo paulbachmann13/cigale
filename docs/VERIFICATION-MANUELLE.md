@@ -134,3 +134,9 @@ Dans Cigale, sur `simple-3p.pdf` : un surlignage jaune sur une ligne, un soulign
 
 - **Étapes 2 et 3** : pour chaque PDF produit (réorganisé, extrait, fusionné, découpé) — s'ouvre sans message d'erreur dans Aperçu **et** Acrobat ; nombre et ordre des pages ; signets et liens conservés ; Acrobat ne propose pas d'« enregistrer les modifications » à la fermeture sans raison.
 - **Étape 4** : pour chaque type d'annotation (surlignage, soulignement, barré, zone de texte, dessin, rectangle, ellipse, ligne, polygone, note, tampon) — l'annotation s'affiche à l'identique dans Aperçu et Acrobat (couleur, épaisseur, opacité, texte) ; elle est modifiable dans Acrobat ; la note s'ouvre en pop-up.
+
+## Plusieurs fenêtres (1.12)
+
+1. Fichier → Nouvelle fenêtre ; ouvrir un PDF dans chacune.
+2. Modifier les deux, ⌘Q : chaque fenêtre pose sa question ; « Annuler » garde la fenêtre.
+3. Double-clic sur un PDF dans le Finder : il s'ouvre dans la fenêtre de devant, une seule fois.

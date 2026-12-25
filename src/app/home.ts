@@ -2,7 +2,7 @@ import { parseChangelog, stripMarkup } from '../data/changelog';
 import { formatSize } from '../data/recent';
 import { fmt, t } from '../i18n/fr';
 import { deleteBackup, listBackups, readBackup } from '../storage/backups';
-import { deleteDraft, listDrafts } from '../storage/autosave';
+import { deleteDraft, listFreeDrafts } from '../storage/autosave';
 import { clearRecents, loadRecents } from '../storage/recent';
 import { downloadBytes } from './save';
 import changelogMd from '../../CHANGELOG.md?raw';
@@ -52,7 +52,7 @@ export function buildHome(app: App): HTMLElement {
   }
 
   const drafts = h('ul', { class: 'recent-list', id: 'drafts-list' });
-  void listDrafts().then((all) => {
+  void listFreeDrafts().then((all) => {
     const items = all.filter((d) => !app.hasDraft(d.id));
     if (!items.length) drafts.append(h('li', { class: 'empty', id: 'no-drafts' }, t.home.resumeNone));
     for (const d of items) {

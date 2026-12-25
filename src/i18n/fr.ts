@@ -177,6 +177,10 @@ export const fr = {
     menu: 'Fichier',
     open: 'Ouvrir…',
     save: 'Enregistrer',
+    newWindow: 'Nouvelle fenêtre',
+    newWindowBlocked: 'Le navigateur a bloqué la nouvelle fenêtre.',
+    newWindowFailed: 'La nouvelle fenêtre n’a pas pu s’ouvrir : {detail}',
+    closeAll: 'Fermer tous les documents',
     saveAs: 'Enregistrer sous…',
     close: 'Fermer le document',
     home: 'Accueil',
@@ -633,6 +637,7 @@ export const fr = {
     failed: 'Impossible de préparer l’impression : {detail}',
   },
   update: {
+    otherWindows: 'Fermez les autres fenêtres de Cigale avant de faire la mise à jour.',
     check: 'Rechercher les mises à jour…',
     available: 'La version {version} de Cigale est disponible (vous avez la {current}).\n\nL’installer maintenant ? Cigale va redémarrer : votre travail non enregistré sera sauvegardé automatiquement et proposé dans « Reprendre » au retour.',
     install: 'Installer et redémarrer',

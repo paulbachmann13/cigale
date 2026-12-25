@@ -35,6 +35,8 @@ export interface Session {
   pendingSelect: string | null;
   /** Identifiant de la sauvegarde automatique de ce document. */
   draftId: string;
+  /** À la fermeture : la copie de secours n'est plus réservée à cette fenêtre. */
+  releaseDraft: () => void;
   draftTimer?: number;
   /** Traits écrits au stylet, pas encore envoyés au document. */
   ink: InkStore;
