@@ -24,6 +24,7 @@ import { type IconName, icon } from './icons';
 import { type MenuItem, showMenu } from './menu';
 import { openPalette } from './palette';
 import { openAlternatePagesDialog } from './alternate-pages';
+import { openRotateDialog, rotateAndTell } from './rotate-pages';
 import { openColorPicker, syncCustomButton } from './color-picker';
 import { openCompressDialog } from './compress';
 import { openExportCommentsDialog } from './export-comments';
@@ -157,6 +158,22 @@ export class App {
     return btn;
   }
 
+  /** Bouton écrit en toutes lettres, réservé aux documents ouverts. */
+  private textButton(id: string, text: string, label: string, run: () => void): HTMLButtonElement {
+    const b = this.iconButton(id, label, '', run);
+    b.textContent = text;
+    b.classList.add('tool-text');
+    this.editButtons[id] = b;
+    return b;
+  }
+
+  /** Flèches de la barre : la page qu'on regarde ; en « Organiser les pages » ou avec plusieurs miniatures choisies, celles-là. */
+  private async rotateShown(s: Session, delta: 90 | -90): Promise<void> {
+    const many = s.organizing || s.selection.length > 1;
+    const pages = many ? this.editing.targetPages(s) : [Math.min(Math.max(s.view.page - 1, 0), s.view.pageCount - 1)];
+    await rotateAndTell(s, this.editing, pages, delta);
+  }
+
   private editButton(id: string, label: string, name: IconName, run: () => void): HTMLButtonElement {
     const b = this.iconButton(id, label, name, run);
     this.editButtons[id] = b;
@@ -223,11 +240,11 @@ export class App {
         this.iconButton('btn-fit-page', t.toolbar.fitPage, '⛶', () => this.active?.view.setZoom('page-fit')),
         h('span', { class: 'sep' }),
         this.viewSelect,
-        this.iconButton('btn-rotate', t.toolbar.rotate, '⟳', () => this.active?.view.rotate()),
       ),
       h('span', { class: 'sep' }),
-      this.editButton('btn-rot-left', `${t.pages.rotateLeft}`, 'rotateLeft', () => void this.withActive((s) => this.editing.rotate(s, -90))),
-      this.editButton('btn-rot-right', `${t.pages.rotateRight}`, 'rotateRight', () => void this.withActive((s) => this.editing.rotate(s, 90))),
+      this.editButton('btn-rot-left', `${t.pages.rotateLeft}`, 'rotateLeft', () => void this.withActive((s) => this.rotateShown(s, -90))),
+      this.editButton('btn-rot-right', `${t.pages.rotateRight}`, 'rotateRight', () => void this.withActive((s) => this.rotateShown(s, 90))),
+      this.textButton('btn-rot-more', t.rotate.button, t.rotate.title, () => this.active && openRotateDialog(this.active, this.editing)),
       this.editButton('btn-duplicate', t.pages.duplicate, 'duplicate', () => void this.withActive((s) => this.editing.duplicate(s))),
       this.editButton('btn-delete', `${t.pages.delete} (⌫)`, 'trash', () => void this.withActive((s) => this.editing.remove(s))),
       insertBtn,
@@ -354,6 +371,7 @@ export class App {
     return {
       split: () => void this.openSplit(),
       alternate: () => openAlternatePagesDialog(s, this.editing),
+      rotate: () => openRotateDialog(s, this.editing),
       crop: () => openCropDialog(s, this.editing),
       watermark: () => openWatermarkDialog(s, this.editing),
       headerfooter: () => openHeaderFooterDialog(s, this.editing),
@@ -418,6 +436,8 @@ export class App {
   private toolsMenuItems(s: Session): MenuItem[] {
     const run = this.toolRunners(s);
     return [
+        { id: 'tool-rotate', label: t.rotate.menu, run: run.rotate },
+        { id: 'tool-rotate-view', label: t.rotate.view, shortcut: isMac ? '⇧⌘R' : 'Ctrl+Maj+R', run: () => s.view.rotate() },
         { id: 'tool-alternate', label: t.docTools.alternate, run: run.alternate },
         { id: 'tool-watermark', label: t.docTools.watermark, run: run.watermark },
         { id: 'tool-headerfooter', label: t.docTools.headerFooter, run: run.headerfooter },
@@ -511,8 +531,9 @@ export class App {
     if (!s) return;
     showMenu(
       [
-        { id: 'rot-left', label: t.pages.rotateLeft, run: () => void this.editing.rotate(s, -90) },
-        { id: 'rot-right', label: t.pages.rotateRight, run: () => void this.editing.rotate(s, 90) },
+        { id: 'rot-left', label: t.pages.rotateLeft, run: () => void rotateAndTell(s, this.editing, this.editing.targetPages(s), -90) },
+        { id: 'rot-right', label: t.pages.rotateRight, run: () => void rotateAndTell(s, this.editing, this.editing.targetPages(s), 90) },
+        { id: 'rot-more', label: t.rotate.menu, run: () => openRotateDialog(s, this.editing) },
         { id: 'duplicate', label: t.pages.duplicate, run: () => void this.editing.duplicate(s), separatorBefore: true },
         { id: 'delete', label: t.pages.delete, shortcut: '⌫', run: () => void this.editing.remove(s) },
         { id: 'extract', label: t.pages.extract, run: () => void this.editing.extract(s) },
@@ -1739,7 +1760,7 @@ export class App {
     if (this.penDock?.visible) this.penDock.sync(); // annuler / rétablir grisés ou non
     const n = s?.selection.length ?? 0;
     // pivoter, dupliquer, extraire : s'appliquent à la sélection, sinon à la page affichée ; supprimer exige une sélection
-    for (const id of ['btn-rot-left', 'btn-rot-right', 'btn-duplicate', 'btn-extract']) this.editButtons[id].disabled = !s;
+    for (const id of ['btn-rot-left', 'btn-rot-right', 'btn-rot-more', 'btn-duplicate', 'btn-extract']) this.editButtons[id].disabled = !s;
     this.editButtons['btn-delete'].disabled = n === 0;
     const undo = this.workspace.querySelector<HTMLButtonElement>('#btn-undo')!;
     const redo = this.workspace.querySelector<HTMLButtonElement>('#btn-redo')!;

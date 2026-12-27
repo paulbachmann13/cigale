@@ -39,7 +39,7 @@ test.describe('affichage', () => {
     await expect.poll(() => page.evaluate(() => (window as any).cigale.app.sessions[0].view.page)).toBe(3);
 
     const before = await page.locator('.page').first().boundingBox();
-    await page.click('#btn-rotate');
+    await page.keyboard.press('Control+Shift+R');
     await expect.poll(async () => (await page.locator('.page').first().boundingBox())!.height).not.toBeCloseTo(before!.height, 0);
   });
 

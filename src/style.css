@@ -226,6 +226,7 @@ button.mini:disabled { opacity: 0.35; }
   .pen-fav { width: 34px; height: 34px; }
   .lasso-actions button { font-size: 15px; padding: 8px 14px; }
 }
+.toolbar .tool.tool-text { width: auto; padding: 0 8px; white-space: nowrap; }
 .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--border); padding: 0; flex: none; }
 .swatch.on { box-shadow: 0 0 0 2px var(--accent); }
 .annot-layer { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
