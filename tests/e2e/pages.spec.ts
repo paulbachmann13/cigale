@@ -203,6 +203,7 @@ test('annuler très vite plusieurs fois : un seul document affiché, aucun reste
   await thumb(page, 1).click();
   await page.click('#btn-duplicate');
   await expectPages(page, 4);
+  await thumb(page, 2).click(); // les flèches pivotent la page affichée : on y va
   await page.click('#btn-rot-right');
   await expect.poll(() => docRotations(page)).toEqual([0, 90, 0, 0]);
   await page.click('#btn-duplicate');
@@ -253,5 +254,35 @@ for (const [which, left, removed] of [['even', 2, '1'], ['odd', 1, '2']] as cons
     await expect(page.locator('.doc-view:not([hidden]) .page[data-page-number="1"] .textLayer')).toContainText(which === 'even' ? 'marmotte1' : `marmotte${removed}`);
     await page.click('#btn-undo');
     await expect(page.locator('.left-panel .thumb')).toHaveCount(3);
+  });
+}
+
+test('les flèches pivotent la page qu’on regarde, même si une autre miniature avait été choisie', async ({ page }) => {
+  await thumb(page, 1).click();
+  await page.locator('#page-input, [aria-label="Aller à la page"]').first().fill('3');
+  await page.keyboard.press('Enter');
+  await page.click('#btn-rot-right');
+  await expect.poll(() => docRotations(page)).toEqual([0, 0, 90]);
+  await expect(page.locator('#toast')).toContainText('Page 3 pivotée');
+});
+
+for (const [which, way, expected] of [
+  ['all', '90', [90, 90, 90]],
+  ['odd', '-90', [270, 0, 270]],
+  ['range', '180', [0, 180, 180]],
+] as const) {
+  test(`« Pivoter… » : ${which}`, async ({ page }) => {
+    await page.click('#btn-rot-more');
+    await page.selectOption('#rotate-which', which);
+    if (which === 'range') {
+      await page.fill('#rotate-range', '9');
+      await expect(page.locator('#rotate-go')).toBeDisabled();
+      await page.fill('#rotate-range', '2-3');
+    }
+    await page.selectOption('#rotate-way', way);
+    await page.click('#rotate-go');
+    await expect.poll(() => docRotations(page)).toEqual(expected);
+    await page.click('#btn-undo');
+    await expect.poll(() => docRotations(page)).toEqual([0, 0, 0]);
   });
 }

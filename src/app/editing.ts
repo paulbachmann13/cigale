@@ -120,6 +120,11 @@ export class Editing {
     return this.withTarget(s, (pages) => this.run(s, { op: 'rotate', pages, delta }, 'rotate'));
   }
 
+  /** Pivote des pages précises (sans passer par la sélection des miniatures). */
+  rotatePages(s: Session, pages: number[], delta: 90 | -90 | 180): Promise<boolean> {
+    return pages.length ? this.run(s, { op: 'rotate', pages, delta }, 'rotate') : Promise.resolve(false);
+  }
+
   async remove(s: Session): Promise<boolean> {
     return this.withSelection(s, async (pages) => {
       if (pages.length >= s.view.pageCount) {

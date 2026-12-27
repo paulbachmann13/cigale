@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [1.13.0] — 2026-12-27
+
+### Ajouté
+- **Pivoter…** (barre du haut, menu Outils ou ⌘K) : la page affichée, toutes les pages, les paires, les impaires ou certaines pages, vers la droite, la gauche ou en demi-tour.
+
+### Modifié
+- **Les flèches ↺ ↻ pivotent la page que vous regardez**, et un message dit quelle page a tourné, avec « Annuler ».
+- Le bouton ⟳, qui tournait seulement l’affichage de toutes les pages et prêtait à confusion, n’est plus dans la barre. Il reste dans Outils et avec ⇧⌘R.
+
 ## [1.12.0] — 2026-12-25
 
 ### Ajouté
